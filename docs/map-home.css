@@ -43,3 +43,5 @@
 .search-result svg {flex:0 0 20px;width:20px;height:20px;color:#604b6c}
 #map-query,.search input {padding-inline-end:46px}
 #submit-map-search,.address-submit {position:absolute;inset-inline-end:3px;top:2px;height:42px;width:42px;padding:0;border:0;background:white;color:#41304e;font-size:25px}
+.map-pane #location-note:not([hidden]) {display:block;position:absolute;z-index:610;left:12px;bottom:78px;max-width:min(300px,calc(100% - 24px));padding:8px 12px;background:white;color:#31243b;border:1px solid #d8cddd;border-radius:6px}
+#locate[aria-busy=true] {background:#eee9f0}

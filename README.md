@@ -46,3 +46,7 @@ The street map uses OpenFreeMap Positron vector tiles with Leaflet transit overl
 ### Place search data
 
 Map and planner suggestions combine the Ministry’s GTFS localities with populated places and alternate names from [GeoNames](https://www.geonames.org/), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh the additional index, download [IL.zip](https://download.geonames.org/export/dump/IL.zip) and run `python3 build-places.py /path/to/IL.zip`. The builder adds a local alias record for Ramat Beit Shemesh Alef and uses its Nahal Dolev area for nearby transit stops.
+
+## Publish a phone build
+
+GitHub Pages publishes the `docs` directory on `main`. Stage new project files, then run `python3 publish.py "Describe the tested change"` from the repository. It versions the browser assets, regenerates the source download, commits tracked edits and pushes to GitHub. Run without a message to prepare a build for local testing. The permanent phone link is https://shalmoni.github.io/Tacburabbi/.

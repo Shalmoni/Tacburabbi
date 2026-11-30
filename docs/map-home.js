@@ -113,20 +113,57 @@ mapQuery.enterKeyHint='search';
 mapQuery.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchAddresses()}if(e.key==='Escape'){matchesBox.hidden=true;mapQuery.blur()}};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.map-search'))matchesBox.hidden=true});
 
-function locateRider(automatic=false) {
-  const note=$('#location-note'),initial=map.getCenter();
-  function notice(text){note.textContent=text;note.hidden=!text}
-  if(!navigator.geolocation){notice('Location unavailable · Search or move the map');return}
-  if(!automatic)notice('Finding your location…');
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-    const point=[coords.latitude,coords.longitude];
-    if(locationPin)locationPin.remove();
-    locationPin=L.circleMarker(point,{radius:8,color:'white',weight:3,fillColor:'#2277c8',fillOpacity:1}).addTo(map).bindTooltip('Your location');
-    if(!automatic || (currentTab==='map'&&!mapStop&&!mapQuery.value&&map.getCenter().equals(initial)))map.setView(point,16);
-    notice('');
-  },()=>notice('Location unavailable · Search or move the map'),{enableHighAccuracy:true,maximumAge:60000,timeout:12000});
+let locationAttempt=0, accuracyRing;
+const locateButton=$('#locate'), locationNote=$('#location-note');
+
+function locationMessage(text){
+  locationNote.textContent=text;
+  locationNote.hidden=!text;
 }
-$('#locate').onclick=()=>locateRider();
+
+function locateRider(automatic=false) {
+  const attempt=++locationAttempt, initial=map.getCenter();
+  if(!automatic){
+    closeMapSelection();
+    locationMessage('Finding your location…');
+  }
+  if(!window.isSecureContext || !navigator.geolocation){
+    locationMessage('Open the HTTPS app link in your phone browser to use location.');
+    return;
+  }
+  locateButton.setAttribute('aria-busy','true');
+  function finish(){locateButton.removeAttribute('aria-busy')}
+  function found({coords}){
+    if(attempt!==locationAttempt)return;
+    finish();
+    const point=[coords.latitude,coords.longitude];
+    locationPin?.remove();accuracyRing?.remove();
+    accuracyRing=L.circle(point,{radius:coords.accuracy,stroke:false,fillColor:'#2277c8',fillOpacity:.12,interactive:false}).addTo(map);
+    locationPin=L.circleMarker(point,{radius:8,color:'white',weight:3,fillColor:'#2277c8',fillOpacity:1}).addTo(map).bindTooltip('Your location');
+    if(!automatic || (currentTab==='map'&&!mapStop&&!mapQuery.value&&map.getCenter().equals(initial))){
+      map.setView(point,16);
+    }
+    locationMessage(automatic?'':'Location found · accurate to about '+Math.max(1,Math.round(coords.accuracy))+' m');
+  }
+  function request(precise){
+    navigator.geolocation.getCurrentPosition(found,error=>{
+      if(attempt!==locationAttempt)return;
+      if(precise && error.code!==1){
+        if(!automatic)locationMessage('Trying an approximate location…');
+        request(false);
+        return;
+      }
+      finish();
+      if(automatic){locationMessage('');return}
+      locationMessage(error.code===1?'Allow Location for this site in your browser settings, then tap Near me again.':error.code===3?'Location timed out. Tap Near me to retry.':'Check that phone Location Services are on, then tap Near me again.');
+    },{enableHighAccuracy:precise,maximumAge:precise?0:60000,timeout:precise?10000:15000});
+  }
+  request(true);
+}
+locateButton.onclick=()=>locateRider();
 new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('#map'));
 tab('map');
-locateRider(true);
+// Only prompt for a new permission when the rider taps Near me.
+navigator.permissions?.query({name:'geolocation'}).then(permission=>{
+  if(permission.state==='granted' && !locationAttempt && currentTab==='map' && !mapQuery.value && !mapStop)locateRider(true);
+}).catch(()=>{});
