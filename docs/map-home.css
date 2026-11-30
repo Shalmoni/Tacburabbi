@@ -33,3 +33,13 @@
 .fallback-streets {filter:saturate(.46) contrast(.9) brightness(1.05)}
 
 .map-pane .leaflet-control-attribution {font:10px/1.3 system-ui,sans-serif}
+#map-card {overscroll-behavior-y:contain;max-height:52%}
+.line-schedule {display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;padding:10px 0;border-bottom:1px solid #e6dfe9}
+.line-schedule>span {align-self:center;text-align:start}
+.time-strip {grid-column:1/-1;display:flex;overflow-x:auto;gap:6px;padding-bottom:3px;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin}
+.time-strip span {flex:none;background:#f3eff5;padding:6px 9px;border-radius:4px;font-variant-numeric:tabular-nums;scroll-snap-align:start}
+.time-strip span:first-child {background:#392a42;color:white}
+#map-matches .search-result,.options .search-result {display:flex;align-items:center;gap:12px;text-align:start}
+.search-result svg {flex:0 0 20px;width:20px;height:20px;color:#604b6c}
+#map-query,.search input {padding-inline-end:46px}
+#submit-map-search,.address-submit {position:absolute;inset-inline-end:3px;top:2px;height:42px;width:42px;padding:0;border:0;background:white;color:#41304e;font-size:25px}

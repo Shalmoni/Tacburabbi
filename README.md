@@ -42,3 +42,7 @@ Map tiles: https://www.openstreetmap.org/copyright
 ## Map perspectives
 
 The street map uses OpenFreeMap Positron vector tiles with Leaflet transit overlays. Near me centers the map on the rider’s location.
+
+### Place search data
+
+Map and planner suggestions combine the Ministry’s GTFS localities with populated places and alternate names from [GeoNames](https://www.geonames.org/), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh the additional index, download [IL.zip](https://download.geonames.org/export/dump/IL.zip) and run `python3 build-places.py /path/to/IL.zip`. The builder adds a local alias record for Ramat Beit Shemesh Alef and uses its Nahal Dolev area for nearby transit stops.

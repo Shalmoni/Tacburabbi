@@ -1,5 +1,19 @@
 let D,stopList;const distance=(a,b)=>{let x=(a[1]-b[1])*111320,y=(a[2]-b[2])*111320*Math.cos(a[1]*Math.PI/180);return Math.hypot(x,y)};
-onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz');if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='line'){let patterns=D.patterns.filter(p=>p.r===q.id).sort((a,b)=>b.t.length-a.t.length);postMessage({type:'line',id:q.id,variants:patterns.map(p=>({head:p.h,stops:p.s}))});return}if(q.type==='plan'){postMessage({type:'result',...plan(q)});return}if(q.type==='departures'){let out=[];for(let p of D.patterns){let i=p.s.indexOf(q.stop);if(i<0||!p.p[i][0])continue;for(let [svc,t] of p.t)if(active(svc,q.date)){let time=t[2*i+1];if(time>=q.time)out.push({routeType:D.routes[p.r][2],line:D.routes[p.r][0],head:p.h,time})}}out.sort((a,b)=>a.time-b.time);postMessage({type:'departures',mapStop:q.mapStop,items:out.slice(0,25)});}}catch(e){postMessage({type:'error',message:e.message})}};
+onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz');if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='line'){let patterns=D.patterns.filter(p=>p.r===q.id).sort((a,b)=>b.t.length-a.t.length);postMessage({type:'line',id:q.id,variants:patterns.map(p=>({head:p.h,stops:p.s}))});return}if(q.type==='plan'){postMessage({type:'result',...plan(q)});return}if(q.type==='departures'){const out=[];
+for(const pattern of D.patterns){
+  for(let i=pattern.s.indexOf(q.stop);i>=0;i=pattern.s.indexOf(q.stop,i+1)){
+    if(!pattern.p[i][0])continue;
+    for(const [service,times] of pattern.t){
+      const departure=times[2*i+1];
+      if(departure>=q.time && active(service,q.date)){
+        const route=D.routes[pattern.r];
+        out.push({routeType:route[2],line:route[0],head:pattern.h,time:departure});
+      }
+    }
+  }
+}
+out.sort((a,b)=>a.time-b.time);
+postMessage({type:'departures',mapStop:q.mapStop,items:q.mapStop?out:out.slice(0,25)});}}catch(e){postMessage({type:'error',message:e.message})}};
 // Use local geographic buckets so walking transfers only inspect nearby stops.
 let indexedStops, grid;
 function nearbyStops(stop) {

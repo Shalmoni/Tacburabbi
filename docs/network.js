@@ -26,23 +26,36 @@ function matchesStation(text) {
   return stations.filter(s=>terms.every(term=>s[6].includes(term))).sort((a,b)=>Number(b[3]===text)-Number(a[3]===text) || Number(b[3].startsWith(text))-Number(a[3].startsWith(text))).slice(0,15);
 }
 let cityIndex = [];
-function cityMatches(query) {
-  const term = clean(query).replace(/[-־]/g,' ');
-  if (term.length < 2) return [];
-  return cityIndex.map(city => {
-    const names = city.aliases.map(name => clean(name).replace(/[-־]/g,' '));
-    const rank = names.includes(term) ? 0 : names.some(name => name.startsWith(term)) ? 1 : 2;
-    return {city, rank};
-  }).filter(match => match.rank < 2).sort((a,b) => a.rank-b.rank || a.city.name.localeCompare(b.city.name)).slice(0,4);
+function placeKey(text){
+  return clean(text).replace(/\p{M}/gu,'').replace(/['״׳’]/g,'').replace(/[-־]/g,' ').replace(/\bbeit\b/g,'bet').replace(/\baleph\b/g,'alef').replace(/\s+/g,' ').trim();
 }
-fetch('cities.json').then(response => response.json()).then(index => {
-  cityIndex = index;window.renderMapMatches?.();
+function cityMatches(query) {
+  const term=placeKey(query);
+  if(term.length<2)return [];
+  const matches=[];
+  for(const city of cityIndex){
+    const exact=city.keys.includes(term);
+    if(exact||city.keys.some(name=>name.startsWith(term)))matches.push({city,rank:exact?0:1});
+  }
+  matches.sort((a,b)=>a.rank-b.rank || Number(!a.city.stops)-Number(!b.city.stops) || a.city.name.localeCompare(b.city.name));
+  const result=[];
+  for(const match of matches){
+    if(result.some(({city})=>Math.abs(city.lat-match.city.lat)<0.03 && Math.abs(city.lon-match.city.lon)<0.03 && city.keys.some(key=>match.city.keys.includes(key))))continue;
+    result.push(match);if(result.length===5)break;
+  }
+  return result;
+}
+for(const source of ['cities.json','places.json'])fetch(source).then(response=>response.json()).then(index=>{
+  for(const city of index){city.keys=city.aliases.map(placeKey);cityIndex.push(city)}
+  window.renderMapMatches?.();
   const input = document.activeElement;
   if (['from','to'].includes(input?.id) && input.value && !chosen[input.id])
     input.dispatchEvent(new Event('input'));
 }).catch(() => {});
 function chooseCity(city, field) {
-  chosen[field] = {...city, name:city.name+' · central stops'};
+  const stops=city.stops || nearbyPlaceStops(city.lat,city.lon).filter(x=>x.meters<=1000).slice(0,20).map(x=>x.s[0]);
+  if(!stops.length){$('#'+field+'-options').textContent='No indexed transit stops within 1 km.';return}
+  chosen[field] = {id:city.id,lat:city.lat,lon:city.lon,stops,name:city.name+' · nearby stops'};
   $('#'+field).value=chosen[field].name;
   $('#'+field+'-options').replaceChildren();
   showPoint(chosen[field]);
@@ -52,10 +65,10 @@ for(const field of ['from','to']){
     delete chosen[field];const box=$('#'+field+'-options');box.replaceChildren();
     if(!event.target.value.trim())return;
     for(const {city} of cityMatches(event.target.value)){
-      box.append(makeButton('City · '+city.name+' · central stops',()=>chooseCity(city,field)));
+      box.append(searchResult(city.kind||'City',city.name,()=>chooseCity(city,field)));
     }
     for(const s of matchesStation(event.target.value)){
-      box.append(makeButton(nameOf(s)+' · '+s[3],()=>{selectStation(s,field);showPoint(chosen[field]);}));
+      box.append(searchResult('Stop',s[3]+' · '+nameOf(s),()=>{selectStation(s,field);showPoint(chosen[field]);}));
     }
     if(!box.childElementCount)box.textContent='No matching stations.';
   });
@@ -177,38 +190,36 @@ try {
 
 }).catch(()=>{$('#status').textContent='Station index unavailable. Reload to retry.'});
 
-// An explicit address lookup also works for riders who do not know a stop name.
-for (const field of ['from','to']) {
-  const input = $('#'+field);
-  input.addEventListener('input', () => {
-    const query = input.value.trim();
-    if(query.length<3)return;
-    const options = $('#'+field+'-options');
-    const lookup = makeButton('Search addresses for “'+query+'”', async () => {
-      lookup.disabled=true;lookup.textContent='Searching addresses…';
-      try {
-        const params=new URLSearchParams({q:query,format:'jsonv2',countrycodes:'il',limit:'4'});
-        const response=await fetch('https://nominatim.openstreetmap.org/search?'+params);
-        if(!response.ok)throw Error();
-        const places=await response.json();
-        if(query!==input.value.trim())return;
-        options.replaceChildren();
-        for(const place of places){
-          const lat=Number(place.lat),lon=Number(place.lon);
-          options.append(makeButton(place.display_name,()=>{
-            const cos=Math.cos(lat*Math.PI/180);
-            const nearest=stations.map(s=>({s,meters:Math.hypot(s[4]-lat,(s[5]-lon)*cos)*111320})).sort((a,b)=>a.meters-b.meters).slice(0,4);
-            options.replaceChildren();options.append('Choose a nearby transit stop');
-            for(const {s,meters} of nearest)options.append(makeButton(nameOf(s)+' · '+Math.round(meters)+' m from address',()=>{
-              selectStation(s,field);showPoint(chosen[field]);
-            }));
-          }));
-        }
-        if(!places.length)options.textContent='No address found. Try a street and city.';
-      }catch{lookup.textContent='Address search unavailable. Try again';lookup.disabled=false}
-    });
-    options.append(lookup);
+function nearbyPlaceStops(lat,lon){
+  const cos=Math.cos(lat*Math.PI/180);
+  return stations.map(s=>({s,meters:Math.hypot(s[4]-lat,(s[5]-lon)*cos)*111320})).sort((a,b)=>a.meters-b.meters);
+}
+for(const field of ['from','to']){
+  const input=$('#'+field), options=$('#'+field+'-options');
+  let request;
+  const lookup=makeButton('⌕',submitAddress,'address-submit');
+  lookup.setAttribute('aria-label','Search for an address');lookup.title='Search for an address';
+  input.after(lookup);
+  input.addEventListener('input',()=>request?.abort());
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!chosen[field]){event.preventDefault();submitAddress()}
   });
+  async function submitAddress(){
+    const query=input.value.trim();if(!query)return;
+    request?.abort();request=new AbortController();
+    options.textContent='Searching addresses…';
+    try{
+      const places=await addressLookup(query,request.signal);
+      options.replaceChildren();
+      for(const place of places)options.append(searchResult('Address',place.display_name,()=>{
+        options.replaceChildren('Choose a nearby transit stop');
+        for(const {s,meters} of nearbyPlaceStops(+place.lat,+place.lon).slice(0,4)){
+          options.append(searchResult('Stop',nameOf(s)+' · '+Math.round(meters)+' m',()=>{selectStation(s,field);showPoint(chosen[field])}));
+        }
+      }));
+      if(!places.length)options.textContent='No matching address.';
+    }catch(e){if(e.name!=='AbortError')options.textContent='Address search unavailable. Try again.'}
+  }
 }
 
 async function readPackedJson(response) {
