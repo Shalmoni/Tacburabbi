@@ -138,6 +138,7 @@
     m.addLayer({id:'stations',type:'circle',source:'transit',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':6,'circle-color':'#fff','circle-stroke-color':['get','color'],'circle-stroke-width':3}});
     m.on('click','stations',event=>{
       const layer=stationLayers.get(event.features[0].properties.id);
+      if(layer?.stopRecord){openMapStation(layer.stopRecord);return}
       const content=layer?.getPopup()?.getContent();
       if(!content)return;
       popup?.remove();

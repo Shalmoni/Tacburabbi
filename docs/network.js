@@ -1,7 +1,7 @@
 let stations = [], lines = [], stationById = new Map(), lineById = new Map();
 const stationMarkers = L.layerGroup().addTo(map);
 const lineOverlay = L.layerGroup().addTo(map);
-const screenNames = {plan:'Where to?',stops:'Stations',lines:'Lines',saved:'Your favorites'};
+const screenNames = {map:'Explore',plan:'Where to?',stops:'Stations',lines:'Lines',saved:'Your favorites'};
 const clean = value => value.toLowerCase().normalize('NFKD').replace(/[\u0591-\u05c7'’".]/g,'').trim();
 const nameOf = s => s[2] || s[1];
 function makeButton(label, action, css='list-item') {
@@ -23,12 +23,12 @@ function selectStation(s,field) {
 }
 function matchesStation(text) {
   const terms=clean(text).split(/\s+/);
-  return stations.filter(s=>terms.every(term=>s[6].includes(term))).sort((a,b)=>Number(b[3]===text)-Number(a[3]===text)).slice(0,15);
+  return stations.filter(s=>terms.every(term=>s[6].includes(term))).sort((a,b)=>Number(b[3]===text)-Number(a[3]===text) || Number(b[3].startsWith(text))-Number(a[3].startsWith(text))).slice(0,15);
 }
 let cityIndex = [];
 function cityMatches(query) {
   const term = clean(query).replace(/[-־]/g,' ');
-  if (term.length < 2 || currentTab !== 'plan') return [];
+  if (term.length < 2) return [];
   return cityIndex.map(city => {
     const names = city.aliases.map(name => clean(name).replace(/[-־]/g,' '));
     const rank = names.includes(term) ? 0 : names.some(name => name.startsWith(term)) ? 1 : 2;
@@ -36,7 +36,7 @@ function cityMatches(query) {
   }).filter(match => match.rank < 2).sort((a,b) => a.rank-b.rank || a.city.name.localeCompare(b.city.name)).slice(0,4);
 }
 fetch('cities.json').then(response => response.json()).then(index => {
-  cityIndex = index;
+  cityIndex = index;window.renderMapMatches?.();
   const input = document.activeElement;
   if (['from','to'].includes(input?.id) && input.value && !chosen[input.id])
     input.dispatchEvent(new Event('input'));
@@ -82,12 +82,22 @@ function nearby(){
 }
 function refreshMap(){
   if(!stations.length)return;
-  stationMarkers.clearLayers();const nearest=nearby();
-  if(map.getZoom()>=12)for(const [s] of nearest){
-    L.circleMarker([s[4],s[5]],{radius:5,color:'#503A60',fillColor:'#fff',weight:2,fillOpacity:1})
-      .addTo(stationMarkers).bindPopup(()=>stationPopup(s));
+  stationMarkers.clearLayers();
+  if(map.getZoom()>=12){
+    const bounds=map.getBounds(), center=map.getCenter();
+    const visible=stations.filter(s=>bounds.contains([s[4],s[5]]));
+    visible.sort((a,b)=>center.distanceTo([a[4],a[5]])-center.distanceTo([b[4],b[5]]));
+    for(const s of visible.slice(0,180)){
+      const marker=L.circleMarker([s[4],s[5]],{radius:11,color:'#45314e',fillColor:'#fff',weight:2.5,fillOpacity:1,className:'stop-pin'}).addTo(stationMarkers);
+      marker.stopRecord=s;
+      marker.bindTooltip(nameOf(s));
+      marker.on('click',()=>openMapStation(s));
+      const pin=marker.getElement();
+      pin.setAttribute('role','button');pin.setAttribute('tabindex','0');pin.setAttribute('aria-label','Stop '+s[3]+' '+nameOf(s));
+      pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMapStation(s)}};
+    }
   }
-  if(currentTab==='stops')renderNearby(nearest);
+  if(currentTab==='stops')renderNearby(nearby());
 }
 function renderNearby(nearest){
   const section=$('#explore');section.hidden=false;section.replaceChildren();
@@ -159,7 +169,7 @@ map.on('moveend',refreshMap);
 fetch('network.json').then(r=>r.json()).then(data=>{
   stations=data.stops;lines=data.lines;
   for(const s of stations){s[6]=clean([s[1],s[2],s[3]].join(' '));stationById.set(s[0],s)}
-  lineById=new Map(lines.map(l=>[l[0],l]));refreshMap();updateScreen(currentTab);
+  lineById=new Map(lines.map(l=>[l[0],l]));window.renderMapMatches?.();refreshMap();updateScreen(currentTab);
 try {
   const activeTrip=JSON.parse(sessionStorage.getItem('derech-guidance'));
   if(activeTrip)startJourney(activeTrip.journey,activeTrip.stops,activeTrip.index);
