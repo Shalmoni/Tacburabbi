@@ -41,4 +41,4 @@ Map tiles: https://www.openstreetmap.org/copyright
 
 ## Map perspectives
 
-Top view uses Leaflet. Rider view loads MapLibre GL JS and OpenFreeMap on demand for a tilted street map. “Use my location” enables foreground GPS following and a You marker. Drag to explore or recenter. Top view stops the location watch. Original storage keys preserve saved trips and favorites.
+The street map uses OpenFreeMap Positron vector tiles with Leaflet transit overlays. Near me centers the map on the rider’s location.

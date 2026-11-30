@@ -88,7 +88,7 @@ function refreshMap(){
     const visible=stations.filter(s=>bounds.contains([s[4],s[5]]));
     visible.sort((a,b)=>center.distanceTo([a[4],a[5]])-center.distanceTo([b[4],b[5]]));
     for(const s of visible.slice(0,180)){
-      const marker=L.circleMarker([s[4],s[5]],{radius:11,color:'#45314e',fillColor:'#fff',weight:2.5,fillOpacity:1,className:'stop-pin'}).addTo(stationMarkers);
+      const marker=L.circleMarker([s[4],s[5]],{radius:map.getZoom() < 16 ? 8 : 11,color:'#75667d',fillColor:'#fff',weight:1.6,fillOpacity:1,className:'stop-pin'}).addTo(stationMarkers);
       marker.stopRecord=s;
       marker.bindTooltip(nameOf(s));
       marker.on('click',()=>openMapStation(s));

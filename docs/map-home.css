@@ -29,3 +29,7 @@
 }
 
 .stop-pin {fill:url(#stop-symbol)}
+
+.fallback-streets {filter:saturate(.46) contrast(.9) brightness(1.05)}
+
+.map-pane .leaflet-control-attribution {font:10px/1.3 system-ui,sans-serif}
