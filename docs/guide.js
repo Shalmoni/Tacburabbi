@@ -1,6 +1,6 @@
 function journeySteps(journey, stops) {
   const steps = [];
-  const name = id => stops[id][0];
+  const name = id => stationById.has(id)?nameOf(stationById.get(id)):localeName(stops[id][0]);
   const stopLabel = id => [name(id), stops[id][3] && 'Stop ' + stops[id][3]].filter(Boolean).join(' · ');
   let previous = null;
   for (const leg of journey.legs) {
@@ -9,7 +9,7 @@ function journeySteps(journey, stops) {
     } else {
       const count = leg.stops.length - 1;
       const wait = previous ? Math.floor((leg.depart - previous.arrive) / 60) : 0;
-      steps.push({point:leg.from,title:'Board ' + rideLabel(leg), detail:stopLabel(leg.from) + (leg.head ? ' · Toward ' + leg.head : '') + (wait > 0 ? ' · ' + wait + ' min scheduled connection' : ''), at:leg.depart, action:'I’ve boarded'});
+      steps.push({point:leg.from,title:'Board ' + rideLabel(leg), detail:stopLabel(leg.from) + (leg.head ? ' · Toward ' + localeName(leg.head) : '') + (wait > 0 ? ' · ' + wait + ' min scheduled connection' : ''), at:leg.depart, action:'I’ve boarded'});
       steps.push({point:leg.to,title:'Ride ' + count + (count === 1 ? ' stop' : ' stops'), detail:rideLabel(leg) + ' to ' + name(leg.to), stations:leg.stops.slice(1).map(stopLabel), at:leg.arrive, action:'At my stop'});
       steps.push({point:leg.to,title:'Get off at ' + name(leg.to), detail:stopLabel(leg.to), at:leg.arrive, action:'I’m off'});
     }

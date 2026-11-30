@@ -29,3 +29,6 @@ with gzip.open(root/'dist/timetable.json.gz','wt',encoding='utf8',compresslevel=
 print(len(stops),'stops',len(patterns),'patterns',len(trips),'trips',flush=True)
 exec(compile((root/'build-index.py').read_text(),str(root/'build-index.py'),'exec'))
 exec(compile((root/'build-cities.py').read_text(),str(root/'build-cities.py'),'exec'))
+
+import runpy
+runpy.run_path(str(root/'build-names.py'))['build_names'](root,p)

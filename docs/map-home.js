@@ -49,7 +49,7 @@ function renderMapDepartures(data) {
   const groups=new Map();
   for(const trip of data.items){
     const label=rideLabel(trip), key=JSON.stringify([label,trip.head]);
-    if(!groups.has(key))groups.set(key,{label,head:trip.head,times:new Set()});
+    if(!groups.has(key))groups.set(key,{label,head:localeName(trip.head),times:new Set()});
     groups.get(key).times.add(trip.time);
   }
   for(const group of groups.values()){
@@ -80,7 +80,7 @@ async function searchAddresses() {
   try{
     const places=await addressLookup(query,placeRequest.signal);
     matchesBox.replaceChildren();
-    for(const place of places)matchesBox.append(searchResult('Address',place.display_name,()=>openPlace(place.display_name,+place.lat,+place.lon)));
+    for(const place of places)matchesBox.append(searchResult('Address',localeName(place.display_name),()=>openPlace(localeName(place.display_name),+place.lat,+place.lon)));
     if(!places.length)matchesBox.textContent='No matching address.';
   }catch(error){if(error.name!=='AbortError')matchesBox.textContent='Address search unavailable. Try again.'}
 }
@@ -95,7 +95,7 @@ function renderMapMatches() {
     matchesBox.append(searchResult(city.kind||'City',city.name,()=>openPlace(city.name,city.lat,city.lon,city)));
   const lineTerm=term.replace(/^(bus|line|קו)\s+/,'');
   const routes=lines.filter(l=>clean(l[1]).startsWith(lineTerm)).sort((a,b)=>Number(b[1]===lineTerm)-Number(a[1]===lineTerm));
-  for(const l of routes.slice(0,4)) matchesBox.append(searchResult(rideLabel({routeType:l[4]}),l[1]+' · '+l[2],()=>{
+  for(const l of routes.slice(0,4)) matchesBox.append(searchResult(rideLabel({routeType:l[4]}),rideLabel({routeType:l[4],line:l[1]}).split(' ').at(-1)+' · '+l[2],()=>{
     tab('lines'); mapQuery.value='';activeLine=l;
     if(ready)openLine(l);else $('#explore').textContent='Loading line timetable…';
   }));
@@ -162,8 +162,27 @@ function locateRider(automatic=false) {
 }
 locateButton.onclick=()=>locateRider();
 new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('#map'));
+const previousLanguageView=JSON.parse(sessionStorage.getItem('tachbu-language-view')||'null');
+sessionStorage.removeItem('tachbu-language-view');
 tab('map');
+if(previousLanguageView){
+  const view=previousLanguageView;map.setView([view.lat,view.lon],view.zoom);
+  function restore(){
+    for(const [field,point] of Object.entries(view.chosen)){
+      const station=stationById.get(point.id);
+      if(station)selectStation(station,field);
+      else{
+        const city=cityIndex.find(c=>c.id===point.id);
+        chosen[field]={...point,name:city?city.name:localeName(point.name)};
+        $('#'+field).value=chosen[field].name;
+      }
+    }
+    tab(view.tab);
+    if(view.stop && stationById.has(view.stop))openMapStation(stationById.get(view.stop));
+  }
+  if(stations.length)restore();else window.addEventListener('stations-loaded',restore,{once:true});
+}
 // Only prompt for a new permission when the rider taps Near me.
 navigator.permissions?.query({name:'geolocation'}).then(permission=>{
-  if(permission.state==='granted' && !locationAttempt && currentTab==='map' && !mapQuery.value && !mapStop)locateRider(true);
+  if(!previousLanguageView && permission.state==='granted' && !locationAttempt && currentTab==='map' && !mapQuery.value && !mapStop)locateRider(true);
 }).catch(()=>{});

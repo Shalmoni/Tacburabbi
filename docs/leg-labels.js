@@ -6,7 +6,8 @@ function rideLabel(leg) {
     5: 'Funicular', 6: 'Cable car', 7: 'Funicular', 8: 'Shared taxi',
     715: 'On-demand bus'
   }[type] || 'Transit';
-  return [mode, leg.line].filter(Boolean).join(' ');
+  const number=leg.line && (typeof hebrewUI!=='undefined' && !hebrewUI ? String(leg.line).replace(/[אבגדהו]$/g,c=>'ABCDEF'['אבגדהו'.indexOf(c)]) : leg.line);
+  return [mode, number].filter(Boolean).join(' ');
 }
 
 function walkLabel(leg) {

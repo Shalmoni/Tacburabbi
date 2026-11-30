@@ -3,7 +3,7 @@ const stationMarkers = L.layerGroup().addTo(map);
 const lineOverlay = L.layerGroup().addTo(map);
 const screenNames = {map:'Explore',plan:'Where to?',stops:'Stations',lines:'Lines',saved:'Your favorites'};
 const clean = value => value.toLowerCase().normalize('NFKD').replace(/[\u0591-\u05c7'’".]/g,'').trim();
-const nameOf = s => s[2] || s[1];
+const nameOf = s => hebrewUI ? nativeName(s[1]) : englishName(s[2] || s[1]);
 function makeButton(label, action, css='list-item') {
   const button=document.createElement('button');
   button.type='button';button.className=css;button.textContent=label;button.onclick=event=>{event.stopPropagation();action(event)};
@@ -46,7 +46,11 @@ function cityMatches(query) {
   return result;
 }
 for(const source of ['cities.json','places.json'])fetch(source).then(response=>response.json()).then(index=>{
-  for(const city of index){city.keys=city.aliases.map(placeKey);cityIndex.push(city)}
+  for(const city of index){city.keys=city.aliases.map(placeKey);
+    const he=city.aliases.find(n=>/[א-ת]/.test(n)&&!/[A-Za-z]/.test(n)),en=city.aliases.find(n=>/^[A-Za-z]/.test(n)&&!/[א-ת]/.test(n));
+    if(he&&en)namePairs.set(he,en);
+    city.name=hebrewUI?(he||nativeName(city.name)):(en||englishName(city.name));
+    cityIndex.push(city)}
   window.renderMapMatches?.();
   const input = document.activeElement;
   if (['from','to'].includes(input?.id) && input.value && !chosen[input.id])
@@ -55,7 +59,7 @@ for(const source of ['cities.json','places.json'])fetch(source).then(response=>r
 function chooseCity(city, field) {
   const stops=city.stops || nearbyPlaceStops(city.lat,city.lon).filter(x=>x.meters<=1000).slice(0,20).map(x=>x.s[0]);
   if(!stops.length){$('#'+field+'-options').textContent='No indexed transit stops within 1 km.';return}
-  chosen[field] = {id:city.id,lat:city.lat,lon:city.lon,stops,name:city.name+' · nearby stops'};
+  chosen[field] = {id:city.id,lat:city.lat,lon:city.lon,stops,name:city.name+' · '+ui('nearby stops')};
   $('#'+field).value=chosen[field].name;
   $('#'+field+'-options').replaceChildren();
   showPoint(chosen[field]);
@@ -137,7 +141,7 @@ function showLine(data){
   function label(){favorite.textContent=favorites('lines').includes(data.id)?'★ Saved line':'☆ Save line'}
   label();detail.append(favorite);
   const select=document.createElement('select');select.setAttribute('aria-label','Route variant');
-  data.variants.forEach((v,i)=>select.add(new Option((i+1)+'. '+v.head+' · '+v.stops.length+' stops',i)));
+  data.variants.forEach((v,i)=>select.add(new Option((i+1)+'. '+localeName(v.head)+' · '+v.stops.length+' stops',i)));
   const list=document.createElement('ol');list.className='station-list';detail.append(select,list);
   function variant(){list.replaceChildren();lineOverlay.clearLayers();
     const points=(data.variants[select.selectedIndex]?.stops||[]).map(id=>stationById.get(id)).filter(Boolean);
@@ -159,7 +163,7 @@ function lineBrowser(section){
   const results=document.createElement('div');section.append(input,results);
   function render(){
     results.replaceChildren();const term=clean(input.value);
-    const filtered=lines.filter(l=>!term||clean(l.slice(1,4).join(' ')).includes(term)).sort((a,b)=>Number(b[1]===term)-Number(a[1]===term));
+    const filtered=lines.filter(l=>!term||clean(l.slice(1).join(' ')).includes(term)).sort((a,b)=>Number(b[1]===term)-Number(a[1]===term));
     for(const line of filtered.slice(0,45)){
       let button=makeButton('',()=>openLine(line));button.innerHTML='<b class="line-number">'+esc(rideLabel({routeType:line[4],line:line[1]}))+'</b><span dir="auto">'+esc(line[2])+'<small>'+esc(line[3])+'</small></span>';results.append(button)
     }
@@ -181,8 +185,9 @@ function updateScreen(t){
 map.on('moveend',refreshMap);
 fetch('network.json').then(r=>r.json()).then(data=>{
   stations=data.stops;lines=data.lines;
-  for(const s of stations){s[6]=clean([s[1],s[2],s[3]].join(' '));stationById.set(s[0],s)}
-  lineById=new Map(lines.map(l=>[l[0],l]));window.renderMapMatches?.();refreshMap();updateScreen(currentTab);
+  for(const s of stations){s[6]=clean([s[1],s[2],s[3]].join(' '));stationById.set(s[0],s);if(s[2]&&!/[א-ת]/.test(s[2]))namePairs.set(s[1],s[2])}
+  for(const l of lines){l[5]=l.slice(1,4).join(' ');l[2]=localeName(l[2]);l[3]=localeName(l[3])}
+  lineById=new Map(lines.map(l=>[l[0],l]));window.renderMapMatches?.();refreshMap();updateScreen(currentTab);window.dispatchEvent(new Event('stations-loaded'));
 try {
   const activeTrip=JSON.parse(sessionStorage.getItem('derech-guidance'));
   if(activeTrip)startJourney(activeTrip.journey,activeTrip.stops,activeTrip.index);
@@ -211,7 +216,7 @@ for(const field of ['from','to']){
     try{
       const places=await addressLookup(query,request.signal);
       options.replaceChildren();
-      for(const place of places)options.append(searchResult('Address',place.display_name,()=>{
+      for(const place of places)options.append(searchResult('Address',localeName(place.display_name),()=>{
         options.replaceChildren('Choose a nearby transit stop');
         for(const {s,meters} of nearbyPlaceStops(+place.lat,+place.lon).slice(0,4)){
           options.append(searchResult('Stop',nameOf(s)+' · '+Math.round(meters)+' m',()=>{selectStation(s,field);showPoint(chosen[field])}));

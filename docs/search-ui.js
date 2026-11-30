@@ -16,7 +16,7 @@ function searchResult(kind, label, action) {
 }
 
 async function addressLookup(query, signal) {
-  const params=new URLSearchParams({q:query,format:'jsonv2',countrycodes:'il',limit:'5'});
+  const params=new URLSearchParams({q:query,'accept-language':uiLanguage,format:'jsonv2',countrycodes:'il',limit:'5'});
   const response=await fetch('https://nominatim.openstreetmap.org/search?'+params,{signal});
   if(!response.ok)throw Error();
   return response.json();

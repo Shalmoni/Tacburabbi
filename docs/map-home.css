@@ -45,3 +45,9 @@
 #submit-map-search,.address-submit {position:absolute;inset-inline-end:3px;top:2px;height:42px;width:42px;padding:0;border:0;background:white;color:#41304e;font-size:25px}
 .map-pane #location-note:not([hidden]) {display:block;position:absolute;z-index:610;left:12px;bottom:78px;max-width:min(300px,calc(100% - 24px));padding:8px 12px;background:white;color:#31243b;border:1px solid #d8cddd;border-radius:6px}
 #locate[aria-busy=true] {background:#eee9f0}
+#language {min-width:38px;min-height:36px;padding:4px 8px;color:inherit;background:transparent;border:1px solid #897b90;border-radius:5px;cursor:pointer}
+html[dir=rtl] body {font-family:'Miriam Libre',sans-serif}
+html[dir=rtl] #map, .time-strip {direction:ltr}
+html[dir=rtl] .card-close {float:left}
+html[dir=rtl] #map-card h2 {margin:2px 0 10px 44px}
+html[dir=rtl] .list-item,html[dir=rtl] .options button {text-align:start}
