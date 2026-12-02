@@ -1,7 +1,9 @@
 const mapQuery = $('#map-query'), matchesBox = $('#map-matches'), mapCard = $('#map-card');
 let mapStop, locationPin, selectedPin, placeRequest;
 
+let liveTimer;
 function closeMapSelection() {
+  clearTimeout(liveTimer);
   mapStop = null;
   if (selectedPin) { selectedPin.remove(); selectedPin = null; }
   mapCard.hidden = true;
@@ -34,8 +36,39 @@ function openMapStation(s, center=false) {
   board.textContent = ready ? 'Checking departures…' : $('#status').textContent;
   mapCard.append(board, makeButton('Directions here',()=>stationAction(s,'to'),'card-action'), makeButton('From here',()=>stationAction(s,'from'),'card-action'));
   requestMapDepartures();
+  attachLiveBoard(s,board);
 }
 
+async function attachLiveBoard(stop, scheduledBoard) {
+  const endpoint=document.querySelector('meta[name="live-arrivals-endpoint"]').content;
+  if(!endpoint)return;
+  const section=document.createElement('section');
+  section.hidden=true;
+  scheduledBoard.before(section);
+  const {LiveProvider}=await import('./live-provider.js?v='+document.documentElement.dataset.build);
+  const provider=new LiveProvider(endpoint);
+  async function refresh(){
+    if(!section.isConnected || mapStop!==stop || mapCard.hidden)return;
+    const response=document.hidden?{arrivals:[]}:await provider.arrivals(stop[0]);
+    if(!section.isConnected || mapStop!==stop || mapCard.hidden)return;
+    const now=Date.now();
+    section.replaceChildren();
+    const title=document.createElement('strong');
+    title.textContent=hebrewUI?'תחזיות הגעה בזמן אמת':'Live arrival estimates';
+    section.append(title);
+    for(const trip of response.arrivals){
+      const route=lineById.get(String(trip.routeId));
+      if(!route || String(trip.stopId)!==stop[0] || Date.parse(trip.expectedArrival)<now)continue;
+      const row=document.createElement('div');
+      const eta=new Intl.DateTimeFormat(uiLanguage,{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'Asia/Jerusalem'}).format(new Date(trip.expectedArrival));
+      row.textContent=ui(rideLabel({routeType:route[4],line:route[1]}))+' · '+eta;
+      section.append(row);
+    }
+    section.hidden=section.childElementCount===1;
+    liveTimer=setTimeout(refresh,30000);
+  }
+  refresh();
+}
 function requestMapDepartures() {
   if (!mapStop || !ready) return;
   const clock = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem', year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
