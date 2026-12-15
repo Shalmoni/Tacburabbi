@@ -27,8 +27,8 @@ html = re.sub(r'((?:src|href)="[^"]+\.(?:js|css))"', rf'\1?v={build}"', html)
 index.write_text(html.replace('data-build="pending"', f'data-build="{build}"'))
 (docs/'build.json').write_text(json.dumps({'build': build})+'\n')
 with ZipFile(docs/'source.zip','w',ZIP_DEFLATED) as bundle:
-    for path in [*root.glob('*.py'), root/'LICENSE',root/'README.md',root/'test-router.cjs']:
-        bundle.write(path,'tachbu-rabbi/'+path.name)
+    for path in [*root.glob('*.py'), root/'LICENSE',root/'README.md',root/'test-router.cjs',root/'test-estimates.cjs',root/'live/relay.mjs',root/'live/preview.mjs']:
+        bundle.write(path,'tachbu-rabbi/'+path.relative_to(root).as_posix())
     for path in sorted(docs.rglob('*')):
         if path.is_file() and path.name not in {'source.zip','network.json','cities.json','timetable.json.gz','shapes.json.gz'}:
             bundle.write(path,'tachbu-rabbi/dist/'+path.relative_to(docs).as_posix())

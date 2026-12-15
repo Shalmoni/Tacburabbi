@@ -1,5 +1,17 @@
+if (typeof importScripts === 'function') {
+  const version = new URL(self.location.href).search;
+  importScripts('estimates.js'+version,'stop-board.js'+version);
+}
 let D,stopList;const distance=(a,b)=>{let x=(a[1]-b[1])*111320,y=(a[2]-b[2])*111320*Math.cos(a[1]*Math.PI/180);return Math.hypot(x,y)};
-onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz');if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='line'){let patterns=D.patterns.filter(p=>p.r===q.id).sort((a,b)=>b.t.length-a.t.length);postMessage({type:'line',id:q.id,variants:patterns.map(p=>({head:p.h,stops:p.s}))});return}if(q.type==='plan'){postMessage({type:'result',...plan(q)});return}if(q.type==='departures'){const out=[];
+onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz'+new URL(self.location.href).search);if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='board'){
+  await stopBoard(q);
+  return;
+}
+if(q.type==='line'){
+  postMessage({type:'line',id:q.id,variants:lineTimetable(q.id,Date.now())});
+  return;
+}
+if(q.type==='plan'){postMessage({type:'result',...plan(q)});return}if(q.type==='departures'){const out=[];
 for(const pattern of D.patterns){
   for(let i=pattern.s.indexOf(q.stop);i>=0;i=pattern.s.indexOf(q.stop,i+1)){
     if(!pattern.p[i][0])continue;

@@ -81,8 +81,7 @@ function stationAction(s,field) {
   tab('plan');selectStation(s,field);map.closePopup();$('#'+(field==='from'?'to':'from')).focus();
 }
 function board(s) {
-  tab('stops');selectStation(s,'from');showPoint(chosen.from);
-  if(ready)$('#form').requestSubmit();
+  openMapStation(s,true);
 }
 function stationPopup(s) {
   const box=document.createElement('div');box.className='station-popup';
@@ -142,9 +141,31 @@ function showLine(data){
   label();detail.append(favorite);
   const select=document.createElement('select');select.setAttribute('aria-label','Route variant');
   data.variants.forEach((v,i)=>select.add(new Option((i+1)+'. '+localeName(v.head)+' · '+v.stops.length+' stops',i)));
-  const list=document.createElement('ol');list.className='station-list';detail.append(select,list);
+  const timetable=document.createElement('div');
+  const list=document.createElement('ol');list.className='station-list';detail.append(select,timetable,list);
   function variant(){list.replaceChildren();lineOverlay.clearLayers();
     const points=(data.variants[select.selectedIndex]?.stops||[]).map(id=>stationById.get(id)).filter(Boolean);
+    const selected=data.variants[select.selectedIndex];
+    const variantTimes=selected?.times || [];
+    timetable.replaceChildren();
+    if (points.length) {
+      const caption=document.createElement('p');
+      caption.textContent=(hebrewUI?'יציאות מתוכננות מ־':'Scheduled from ')+nameOf(points[selected.first]||points[0]);
+      const strip=document.createElement('div');
+      strip.className='time-strip';
+      strip.tabIndex=0;
+      for(const value of new Set(variantTimes)){
+        const chip=document.createElement('span');
+        if(value<selected.current)chip.className='past';
+        chip.textContent=time(value);
+        strip.append(chip);
+      }
+      if(!variantTimes.length)strip.textContent=hebrewUI?'אין שירות היום':'No service today';
+      timetable.append(caption,strip);
+      const upcoming=strip.querySelector('span:not(.past)');
+      if(upcoming)strip.scrollLeft=upcoming.offsetLeft-strip.firstElementChild.offsetLeft;
+      else if(variantTimes.length)caption.append(hebrewUI?' · השירות הסתיים להיום':' · Service ended for today');
+    }
     for(const s of points){const li=document.createElement('li');li.append(makeButton(nameOf(s)+' · '+s[3],()=>board(s)));list.append(li)}
     if(points.length){const path=L.polyline(points.map(s=>[s[4],s[5]]),{color:'#503A60',weight:5}).addTo(lineOverlay);map.fitBounds(path.getBounds(),{padding:[28,28]});
       lineGeometry(data.id,points).then(coords=>{
@@ -158,12 +179,17 @@ function openLine(line){
   detail.id='line-detail';detail.dataset.id=line[0];detail.textContent='Loading line timetable…';section.append(detail);
   worker.postMessage({type:'line',id:line[0]});
 }
+function lineNumber(value) {
+  return clean(value).replace(/([0-9])([אבגדהו])$/,(_,digit,letter)=>digit+'abcdef'['אבגדהו'.indexOf(letter)]);
+}
 function lineBrowser(section){
   const input=document.createElement('input');input.placeholder='Search line number, operator or destination';input.setAttribute('aria-label','Search lines');
   const results=document.createElement('div');section.append(input,results);
   function render(){
     results.replaceChildren();const term=clean(input.value);
-    const filtered=lines.filter(l=>!term||clean(l.slice(1).join(' ')).includes(term)).sort((a,b)=>Number(b[1]===term)-Number(a[1]===term));
+    const number = lineNumber(term);
+    const filtered=lines.filter(l=>!term || lineNumber(l[1]).startsWith(number) || clean(l.slice(1).join(' ')).includes(term))
+      .sort((a,b)=>Number(lineNumber(b[1])===number)-Number(lineNumber(a[1])===number));
     for(const line of filtered.slice(0,45)){
       let button=makeButton('',()=>openLine(line));button.innerHTML='<b class="line-number">'+esc(rideLabel({routeType:line[4],line:line[1]}))+'</b><span dir="auto">'+esc(line[2])+'<small>'+esc(line[3])+'</small></span>';results.append(button)
     }
@@ -183,7 +209,7 @@ function updateScreen(t){
   }
 }
 map.on('moveend',refreshMap);
-fetch('network.json').then(r=>r.json()).then(data=>{
+fetch('network.json?v='+document.documentElement.dataset.build).then(r=>r.json()).then(data=>{
   stations=data.stops;lines=data.lines;
   for(const s of stations){s[6]=clean([s[1],s[2],s[3]].join(' '));stationById.set(s[0],s);if(s[2]&&!/[א-ת]/.test(s[2]))namePairs.set(s[1],s[2])}
   for(const l of lines){l[5]=l.slice(1,4).join(' ');l[2]=localeName(l[2]);l[3]=localeName(l[3])}

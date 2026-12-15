@@ -51,3 +51,9 @@ html[dir=rtl] #map, .time-strip {direction:ltr}
 html[dir=rtl] .card-close {float:left}
 html[dir=rtl] #map-card h2 {margin:2px 0 10px 44px}
 html[dir=rtl] .list-item,html[dir=rtl] .options button {text-align:start}
+
+.time-strip {align-items:center}
+.time-strip span.estimate {background:#d9f5e9;color:#07533b;font-weight:700;border:1px solid #7cc7aa}
+.time-strip .estimate small {display:block;font-weight:400;color:#245945}
+#line-detail .time-strip {max-width:100%;margin-bottom:12px}
+.time-strip span.past {background:#f5f3f6;color:#716777;text-decoration:line-through}

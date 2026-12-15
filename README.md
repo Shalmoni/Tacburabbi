@@ -21,11 +21,15 @@ Routing scans active trips over bounded boarding rounds, observes pickup/drop-of
 
 ## Current limits
 
-Stop-to-stop routing, not arbitrary street addresses. English interface with Hebrew stop names. Walking distance is estimated with a 1.35 allowance over straight-line distance and 1.15 m/s speed; it does not check sidewalks, accessibility or crossings. Map route lines join stop coordinates, not exact route shapes. Journeys search the selected GTFS service day; previous service-day trips after midnight are not included. No live predictions, disruption feed, fares, ticketing, notifications, or accessibility routing. Timetable data can change; a buffer is not a reliability guarantee. Full Hebrew interface and street-level walking navigation remain future work.
+Stop-to-stop routing, not arbitrary street addresses. English interface with Hebrew stop names. Walking distance is estimated with a 1.35 allowance over straight-line distance and 1.15 m/s speed; it does not check sidewalks, accessibility or crossings. Map route lines join stop coordinates, not exact route shapes. Journeys search the selected GTFS service day; previous service-day trips after midnight are not included. No live routing, disruption feed, fares, ticketing, notifications, or accessibility routing. Timetable data can change; a buffer is not a reliability guarantee. Full Hebrew interface and street-level walking navigation remain future work.
 
-## Live data extension
+## Bus estimates
 
-`dist/live-provider.js` defines a disconnected HTTP live-arrivals adapter with timeout and freshness handling. It is scaffolding, not a completed SIRI integration, and is not yet used by the timetable views. Deploy a separate backend with a fixed outbound IP if required by the Ministry, store issued credentials there, implement SIRI, and normalize predictions to the documented schema. Then integrate predictions into boards and routing, clearly distinguishing live and scheduled values. Static Sites hosting does not provide a dedicated fixed outgoing IP for SIRI.
+Run `node live/preview.mjs` with Node 22+ to serve the app and snapshot relay together. Pass a LAN address as the first argument for phone testing. For Pages, deploy `live/relay.mjs` as a Worker and set the open-bus-snapshot meta value to its HTTPS /snapshot URL before publishing. With no relay the hosted app uses schedules. A configured live-arrivals-endpoint takes precedence for official SIRI.
+
+The stop board uses Hasadna Open Bus snapshots. It matches each unique route and origin departure to GTFS, estimates progress between stops using shape distance, and blends observed pace with scheduled travel time. Only buses with reports up to three minutes old and predictions within 20 minutes qualify. Journey planning and line timetables use scheduled times.
+
+Run `node test-estimates.cjs` for regression checks. Append chronological .br snapshot paths from one service day covered by the timetable to replay a sample. The comparison uses interpolated distance crossings, not verified door openings. Each bus contributes at most one prediction 4–10 minutes out. Later reports must bracket that stop within 90 seconds. Missing crossings are excluded.
 
 ## Checks
 

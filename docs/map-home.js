@@ -1,9 +1,11 @@
 const mapQuery = $('#map-query'), matchesBox = $('#map-matches'), mapCard = $('#map-card');
 let mapStop, locationPin, selectedPin, placeRequest;
 
-let liveTimer;
+let liveTimer, boardTimer, boardRequest=0;
 function closeMapSelection() {
   clearTimeout(liveTimer);
+  clearTimeout(boardTimer);
+  boardRequest++;
   mapStop = null;
   if (selectedPin) { selectedPin.remove(); selectedPin = null; }
   mapCard.hidden = true;
@@ -70,29 +72,59 @@ async function attachLiveBoard(stop, scheduledBoard) {
   refresh();
 }
 function requestMapDepartures() {
-  if (!mapStop || !ready) return;
-  const clock = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem', year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
-  worker.postMessage({type:'departures',mapStop:mapStop[0],stop:mapStop[0],date:[clock.year,clock.month,clock.day].join('-'),time:Number(clock.hour)*3600+Number(clock.minute)*60});
+  clearTimeout(boardTimer);
+  if (!mapStop || !ready || document.hidden) return;
+  const official=document.querySelector('meta[name="live-arrivals-endpoint"]').content;
+  const snapshot=document.querySelector('meta[name="open-bus-snapshot"]').content;
+  worker.postMessage({type:'board',request:++boardRequest,stop:mapStop[0],
+    snapshot:official ? '' : snapshot});
+  boardTimer=setTimeout(requestMapDepartures,30000);
 }
+document.addEventListener('visibilitychange',()=>{
+  if(!mapStop)return;
+  if(document.hidden){
+    boardRequest++;
+    clearTimeout(boardTimer);
+    $('#map-departures').textContent='Checking departures…';
+  }else requestMapDepartures();
+});
 
 function renderMapDepartures(data) {
-  if (data.mapStop !== mapStop?.[0]) return;
+  if (data.mapStop !== mapStop?.[0] || data.request!==boardRequest) return;
   const board = $('#map-departures');
-  board.textContent = data.items.length ? 'Scheduled departures · rest of service day' : 'No more scheduled departures today.';
-  const groups=new Map();
+  const positions = new Map(Array.from(board.querySelectorAll('.time-strip'),strip=>[strip.dataset.key,strip.scrollLeft]));
+  const groups = new Map();
   for(const trip of data.items){
     const label=rideLabel(trip), key=JSON.stringify([label,trip.head]);
-    if(!groups.has(key))groups.set(key,{label,head:localeName(trip.head),times:new Set()});
-    groups.get(key).times.add(trip.time);
+    if(!groups.has(key))groups.set(key,{label,head:localeName(trip.head),times:new Map()});
+    const times=groups.get(key).times;
+    if(trip.eta || !times.has(trip.time))times.set(trip.time,trip);
   }
-  for(const group of groups.values()){
+  const live=data.items.some(trip=>trip.eta);
+  board.textContent = live ? (hebrewUI?'ירוק · הערכה לפי מיקום האוטובוס':'Green times use recent bus positions')
+    : data.items.length ? 'Scheduled departures · rest of service day' : 'No more scheduled departures today.';
+  for(const [key,group] of groups){
     const row=document.createElement('section'),title=document.createElement('strong'),head=document.createElement('span'),strip=document.createElement('div');
     row.className='line-schedule'; title.textContent=group.label;head.dir='auto';head.textContent=group.head;
-    strip.className='time-strip';strip.tabIndex=0;strip.setAttribute('role','group');strip.setAttribute('aria-label',group.label+' '+group.head+' departure times');
-    for(const departure of group.times){
-      const chip=document.createElement('span');chip.textContent=time(departure);strip.append(chip);
+    strip.className='time-strip';strip.tabIndex=0;strip.dataset.key=key;
+    strip.setAttribute('role','group');strip.setAttribute('aria-label',group.label+' '+group.head+' departure times');
+    for(const trip of group.times.values()){
+      const chip=document.createElement('span');
+      const clockTime=time((trip.time+86400)%86400);
+      chip.textContent=trip.time<0 ? clockTime : time(trip.time);
+      if(trip.eta){
+        const minutes=Math.max(1,Math.ceil((trip.eta-Date.now())/60000));
+        const scheduled=document.createElement('small');
+        scheduled.textContent=(hebrewUI?'מתוכנן ':'Sched. ')+clockTime;
+        chip.className='estimate';
+        chip.dir=hebrewUI?'rtl':'ltr';
+        chip.textContent=hebrewUI?'כ־'+minutes+' דק׳':'~'+minutes+' min';
+        chip.append(scheduled);
+      }
+      strip.append(chip);
     }
     row.append(title,head,strip);board.append(row);
+    strip.scrollLeft=positions.get(key)||0;
   }
 }
 
@@ -126,8 +158,8 @@ function renderMapMatches() {
   if(matchesBox.hidden)return;
   for(const {city} of cityMatches(query))
     matchesBox.append(searchResult(city.kind||'City',city.name,()=>openPlace(city.name,city.lat,city.lon,city)));
-  const lineTerm=term.replace(/^(bus|line|קו)\s+/,'');
-  const routes=lines.filter(l=>clean(l[1]).startsWith(lineTerm)).sort((a,b)=>Number(b[1]===lineTerm)-Number(a[1]===lineTerm));
+  const lineTerm=lineNumber(term.replace(/^(bus|line|קו)\s+/,''));
+  const routes=lines.filter(l=>lineNumber(l[1]).startsWith(lineTerm)).sort((a,b)=>Number(lineNumber(b[1])===lineTerm)-Number(lineNumber(a[1])===lineTerm));
   for(const l of routes.slice(0,4)) matchesBox.append(searchResult(rideLabel({routeType:l[4]}),rideLabel({routeType:l[4],line:l[1]}).split(' ').at(-1)+' · '+l[2],()=>{
     tab('lines'); mapQuery.value='';activeLine=l;
     if(ready)openLine(l);else $('#explore').textContent='Loading line timetable…';

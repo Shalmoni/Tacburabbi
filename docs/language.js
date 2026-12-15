@@ -63,14 +63,14 @@ Estimated walk|הליכה משוערת
 A LITTLE TRANSPARENCY|על הנתונים
 Your route. Your data.|המסלול והנתונים שלך
 Tachbu-Rabbi uses the Ministry of Transport’s national GTFS timetable for stops, lines, trips, and service dates.|נתוני התחנות, הקווים, הנסיעות וימי הפעילות מבוססים על לוח הזמנים הארצי של משרד התחבורה.
-These are scheduled times, not live arrivals.|השעות מוצגות לפי לוח הזמנים.
+Journey plans use scheduled times.|תכנון המסלול מבוסס על לוח הזמנים.
 Delays and cancellations may not be reflected. A safety buffer is extra time, not a guarantee.|ייתכנו עיכובים וביטולים. מרווח ביטחון מאפשר להקדים את זמן ההגעה המתוכנן.
 Search and journey planning run in your browser. Saved trips stay on this device. The street map uses OpenFreeMap and OpenStreetMap data.|החיפוש ותכנון המסלול מתבצעים בדפדפן. נסיעות שמורות נשמרות במכשיר. מפת הרחובות מבוססת על נתוני מפה פתוחים.
 Local place suggestions include|מקור נוסף לשמות מקומות הוא
 names and coordinates (|לשמות ולנקודות ציון (ברישיון
 ). Address lookup uses OpenStreetMap Nominatim when selected. Choose a nearby transit stop to plan the ride. Walking connections use approximate distances.|). חיפוש כתובת נעשה לפי בקשה. לאחר מכן אפשר לבחור תחנה קרובה. מרחקי ההליכה משוערים.
-Live arrivals, later|זמני אמת בהמשך
-The source includes a live-provider interface. A separate server with approved Ministry access can supply predictions without exposing its credentials in the browser. Live service is currently disconnected.|היישום תומך בחיבור עתידי לשרת עם הרשאת משרד התחבורה. כרגע מוצגים זמני הנסיעות המתוכננים.
+Bus arrival estimates|תחזיות הגעה לאוטובוסים
+Green estimates use recent Open Bus vehicle positions and scheduled travel times. Other times follow the timetable.|התחזיות בירוק מבוססות על מיקומי אוטובוסים עדכניים ממיזם אוטובוס פתוח ועל זמני הנסיעה המתוכננים. שאר השעות מוצגות לפי לוח הזמנים.
 Close|סגירה
 Checking departures…|טעינת זמני יציאה…
 Directions here|מסלול לכאן
