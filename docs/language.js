@@ -15,6 +15,7 @@ languageButton.onclick=()=>{
 const hebrewCopy=Object.fromEntries(`
 Israel transit|תחבורה בישראל
 Main navigation|ניווט ראשי
+More options|אפשרויות נוספות
 Live view|סביבי
 Plan a ride|תכנון נסיעה
 Search|חיפוש

@@ -1,5 +1,8 @@
 let mapStop, boardTimer, liveTimer, boardRequest=0;
 let searchText='';
+$('#app-menu').addEventListener('click',event=>{
+  if(event.target.closest('button'))$('#app-menu').hidePopover();
+});
 const snapshotURL=document.querySelector('meta[name="open-bus-snapshot"]').content;
 const localText=(english,hebrew)=>hebrewUI?hebrew:english;
 
@@ -73,12 +76,11 @@ function renderMapDepartures(data) {
     const times=groups.get(key).times;
     if(trip.eta || !times.has(trip.time))times.set(trip.time,trip);
   }
-  const live=data.items.some(trip=>trip.eta);
-  board.textContent = live ? (hebrewUI?'ירוק · הערכה לפי מיקום האוטובוס':'Green times use recent bus positions')
-    : data.items.length ? 'Scheduled departures · rest of service day' : 'No more scheduled departures today.';
+  const expanded = new Set(Array.from(board.querySelectorAll('.time-strip:not([hidden])'),strip=>strip.dataset.key));
+  board.textContent=data.items.length?'':'No more scheduled departures today.';
   for(const [key,group] of groups){
     const row=document.createElement('section'),title=makeButton(group.label,()=>goToLine(group.route),'route-badge'),head=document.createElement('span'),strip=document.createElement('div');
-    row.className='line-schedule'; head.dir='auto';head.textContent=group.head;
+    row.className='line-schedule'; head.dir='auto';head.textContent=group.head.replaceAll('_',' ');
     strip.className='time-strip';strip.tabIndex=0;strip.dataset.key=key;
     strip.setAttribute('role','group');strip.setAttribute('aria-label',group.label+' '+group.head+' departure times');
     for(const trip of group.times.values()){
@@ -96,7 +98,22 @@ function renderMapDepartures(data) {
       }
       strip.append(chip);
     }
-    row.append(title,head,strip);board.append(row);
+    const summary=makeButton('',()=> {
+      strip.hidden=!strip.hidden;
+      summary.setAttribute('aria-expanded',String(!strip.hidden));
+    },'departure-summary');
+    const next=document.createElement('b');
+    const first=strip.firstElementChild;
+    next.textContent=first.firstChild.textContent;
+    if(first.classList.contains('estimate')){
+      next.className='predicted';
+      next.setAttribute('aria-label',localText('Estimated ','הערכה ')+next.textContent);
+    }
+    strip.hidden=!expanded.has(key);
+    summary.setAttribute('aria-expanded',String(!strip.hidden));
+    summary.append(head,next);
+    row.append(title,summary,strip);
+    board.append(row);
     strip.scrollLeft=positions.get(key)||0;
   }
 }
@@ -125,10 +142,11 @@ function stopDetail(stop, container, nearbyIndex) {
     favorite.setAttribute('aria-pressed',String(on));
   }
   labelFavorite();
-  top.append(name,favorite);
+  meta.append(favorite);
+  top.append(name);
   if(nearbyIndex!==undefined){
     const distance=Math.round(localCenter.distanceTo([stop[4],stop[5]]));
-    meta.textContent+=' · '+distance+localText(' m',' מ׳');
+    meta.insertBefore(document.createTextNode(' · '+distance+localText(' m',' מ׳')),favorite);
     const arrows=document.createElement('div');
     arrows.className='arrows';
     const previous=makeButton('‹',()=>stepStation(-1),'prev');
@@ -136,7 +154,7 @@ function stopDetail(stop, container, nearbyIndex) {
     previous.setAttribute('aria-label',ui('Previous station'));
     next.setAttribute('aria-label',ui('Next station'));
     previous.disabled=next.disabled=localStops.length<2;
-    arrows.append(previous,(nearbyIndex+1)+'/'+localStops.length,next);
+    arrows.append(previous,next);
     top.append(arrows);
   }
   const board=document.createElement('div');
@@ -279,10 +297,10 @@ function renderNearbyPanel(){
   closeMapSelection();
   livePanel.scrollTop=0;
   let highlighted;
-  for(const s of localStops){
+  for(const s of stopsMode?localStops:[]){
     const selected=stopsMode&&s===selectedStop;
-    const marker=L.circleMarker([s[4],s[5]],{radius:selected?14:9,color:selected?'#25182f':'#796889',
-      fillColor:'#fff',weight:selected?4:1.5,fillOpacity:1,className:'stop-pin'}).addTo(stationMarkers);
+    const marker=L.circleMarker([s[4],s[5]],{radius:selected?14:4,color:selected?'#25182f':'#887a94',
+      fillColor:'#fff',weight:selected?3:2,fillOpacity:1,className:selected?'stop-pin':'stop-dot'}).addTo(stationMarkers);
     marker.on('click',()=>selectLocal(s));
     const pin=marker.getElement();
     pin.setAttribute('role','button');
@@ -340,25 +358,22 @@ function renderVehicles(data){
     .sort((a,b)=>localCenter.distanceTo([a.lat,a.lon])-localCenter.distanceTo([b.lat,b.lon]));
   const status=$('#feed-state');
   status.classList.toggle('connected',data.available);
-  status.textContent=data.available?localText('Live · ','זמן אמת · ')+vehicles.length:localText('Schedule only','לוח זמנים בלבד');
+  status.textContent=data.available?localText('Live','זמן אמת'):localText('Schedule only','לוח זמנים בלבד');
   drawVehiclePins();
   if(viewMode==='vehicles')renderVehicleList();
 }
 function drawVehiclePins(){
   vehiclePins.clearLayers();
+  if(viewMode==='stops')return;
   const size=map.getSize();
   const taken=[];
   if(!manualArea)taken.push(map.latLngToContainerPoint(localCenter));
-  if(selectedStop&&viewMode==='stops'){
-    const point=map.latLngToContainerPoint([selectedStop[4],selectedStop[5]]);
-    taken.push(point,point.subtract([0,30]));
-  }
   // Keep overlapping vehicle reports in the list, with one legible label per cluster.
   const priority=vehicles.slice().sort((a,b)=>Number(!!b.number)-Number(!!a.number));
   for(const v of priority){
     const point=map.latLngToContainerPoint([v.lat,v.lon]);
     if(point.x<26 || point.x>size.x-26 || point.y<63 || point.y>size.y-27)continue;
-    if(taken.some(other=>Math.abs(point.x-other.x)<55 && Math.abs(point.y-other.y)<30))continue;
+    if(taken.some(other=>Math.abs(point.x-other.x)<79 && Math.abs(point.y-other.y)<48))continue;
     taken.push(point);
     const name=vehicleName(v),train=lineById.get(v.route)[4]==='2';
     const label=document.createElement('span');
