@@ -1,0 +1,220 @@
+@font-face {
+  font-family: Nunito;
+  src:url(vendor/type/nunito.ttf) format('truetype');
+  font-weight:200 1000;
+  font-display:swap;
+}
+@font-face {
+  font-family: Rubik;
+  src:url(vendor/type/rubik.ttf) format('truetype');
+  font-weight:300 900;
+  font-display:swap;
+}
+:root {
+  --round:Nunito,Rubik,sans-serif;
+  --display:var(--round);
+  --terminal:var(--round);
+  --obsidian:#271b35;
+  --ink:#281e34;
+  --mint:#98eed1;
+  --lavender:#d4baff;
+  --soft:#f3effa;
+  --edge:#e5dfee;
+  --depth:4px;
+  --safe:env(safe-area-inset-bottom,0px);
+}
+html[dir=rtl] {--round:Rubik,Nunito,sans-serif}
+body,html[dir=rtl] body,body :is(button,input,select,textarea,dialog,h1,h2,h3,summary,small,.tab,.chip,.leaflet-container) {
+  font-family:var(--round);
+  -webkit-tap-highlight-color:transparent;
+}
+body {font-size:16px;font-weight:700}
+button,summary,select {touch-action:manipulation;cursor:pointer}
+body button {
+  font-weight:850;
+  transition:translate 170ms cubic-bezier(.2,1.6,.32,1),scale 170ms cubic-bezier(.2,1.6,.32,1),box-shadow 140ms ease,background-color 140ms;
+}
+body button:enabled:is(:active,.pressed) {
+  transition-duration:25ms;
+  translate:0 2px;
+  scale:.98;
+}
+body :is(.primary,.card-action,.route-badge,.journey button,.arrows button,.text-button,.time-strip span,#lookup,#area-query,#line-detail select,.locations,.journey,.row select,.row input,.list-item,.chip,.saved-trip) {
+  border-radius:15px;
+}
+body :is(.primary,.card-action,.journey button,.arrows button,.route-badge,.text-button,.saved-trip,#settings button,#hide-route,#area,#locate,#launcher,#dismiss-menu,#app-menu .tab,.nearby-toolbar button) {
+  --shadow:#d8cee4;
+  box-shadow:0 var(--depth) 0 var(--shadow);
+  border:2px solid var(--edge);
+  font-weight:850;
+}
+body :is(.primary,.card-action,.journey .start-trip,#settings #language) {
+  --shadow:#100a19;
+  background:var(--obsidian);
+  color:white;
+  border-color:var(--obsidian);
+}
+body .primary {font-size:18px;min-height:54px}
+body :is(.journey button,.card-action,.saved-trip) {min-height:45px;margin-block:7px}
+body #screen-title,body .trip-guide h2 {letter-spacing:-.025em;font-weight:950}
+body #screen-title {font-size:32px;margin:0 0 16px}
+aside,body:has(#planner:not([hidden])) aside {
+  padding:calc(26px + env(safe-area-inset-top)) 20px calc(108px + var(--safe));
+}
+#status {font-size:14px;color:var(--muted)}
+#lookup,#area-query,#line-detail select,.locations,.row select,.row input {
+  border:2px solid var(--edge);
+  font-size:16px;
+  font-weight:750;
+}
+.locations .search input {font-size:16px;font-weight:700}
+#lookup:focus,#area-query:focus,.locations:focus-within {border-color:#9874c7;outline:none}
+body .list-item,body #explore .search-result {font-size:16px;font-weight:750;line-height:1.32;padding:16px 10px}
+body .list-item:active,body .departure-summary:active {background:var(--soft)}
+body .list-item {border-radius:8px}
+#explore .text-button {padding-inline:14px;margin-bottom:12px}
+#settings {display:grid;gap:18px}
+#settings .setting {display:flex;align-items:center;justify-content:space-between;margin:0;min-height:58px;gap:12px;font-size:18px;font-weight:800}
+#settings button {font:850 17px var(--round);border-radius:17px;background:white;color:var(--obsidian);min-height:52px;padding:10px 20px}
+#settings #language {background:var(--obsidian);color:white;min-width:100px;min-height:43px}
+#reduce-motion {appearance:none;width:56px;height:32px;background:#ddd6e7;border:0;border-radius:20px;padding:4px;margin:0;cursor:pointer}
+#reduce-motion:before {content:"";display:block;width:24px;height:24px;border-radius:50%;background:white;box-shadow:0 2px 3px #20102a30;transition:translate .18s}
+#reduce-motion:checked {background:var(--obsidian)}
+#reduce-motion:checked:before {translate:24px 0;background:var(--mint)}
+[dir=rtl] #reduce-motion:checked:before {translate:-24px 0}
+body #launcher {
+  --depth:6px;
+  --shadow:#10091b;
+  position:fixed;
+  right:max(20px,env(safe-area-inset-right));
+  bottom:calc(23px + var(--safe));
+  z-index:1550;
+  width:68px;
+  height:64px;
+  border-radius:23px;
+  background:var(--obsidian);
+  color:var(--mint);
+  border:2px solid #392947;
+  display:grid;
+  place-items:center;
+  touch-action:none;
+  user-select:none;
+  filter:drop-shadow(0 7px 10px #25143a30);
+}
+#launcher svg {width:30px;fill:currentColor;pointer-events:none}
+#launcher svg rect:last-child {fill:var(--lavender)}
+body:has(.trip-guide[open]) #launcher,body:has(#app-menu[open]) #launcher {visibility:hidden}
+#app-menu {
+  position:fixed;
+  inset:auto 0 0 auto;
+  width:min(100%,460px);
+  max-width:100%;
+  max-height:92dvh;
+  padding:0 20px calc(27px + var(--safe));
+  border-radius:32px 32px 0 0;
+  background:#fcfaff;
+  border:0;
+  margin:0;
+  color:var(--obsidian);
+  box-shadow:0 -8px 50px #1c102526;
+}
+#app-menu[open] {animation:rise 240ms cubic-bezier(.15,.92,.24,1.06)}
+#app-menu::backdrop {background:#170e27a1;backdrop-filter:blur(4px);animation:shade 170ms ease-out}
+@keyframes rise {from {transform:translateY(100%)} to {transform:translateY(0)}}
+@keyframes shade {from {opacity:0} to {opacity:1}}
+.menu-head {position:relative;display:flex;align-items:center;gap:10px;padding:28px 2px 20px;touch-action:none;user-select:none}
+.menu-head:before {content:'';position:absolute;top:10px;left:calc(50% - 21px);width:42px;height:5px;border-radius:9px;background:#d9d2e3}
+.menu-head .rabbi-mark {height:46px;width:46px;image-rendering:pixelated}
+.menu-head .brand-wordmark {width:140px;filter:brightness(.2)}
+#app-menu #dismiss-menu {width:42px;height:40px;margin-inline-start:auto;border-radius:15px;color:#6f6080;background:white;font:700 26px var(--round);line-height:1;--depth:3px}
+#app-menu nav {position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;background:none;border:0;padding:2px 0 6px;margin:0;width:100%}
+#app-menu .tab {
+  --depth:6px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:8px;
+  min-height:clamp(92px,16dvh,136px);
+  padding:12px 6px;
+  border-radius:23px;
+  font:950 21px var(--round);
+  color:var(--obsidian);
+  background:white;
+}
+#app-menu .tab svg {width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+#app-menu .tab.active {--shadow:#10091b;background:var(--obsidian);border-color:var(--obsidian);color:white}
+#app-menu .tab.active svg {color:var(--mint)}
+#app-menu .tab:focus-visible {outline:3px solid #8e61be;outline-offset:5px}
+#app-menu .tab:not(.active):hover {background:var(--soft)}
+.map-tools {top:calc(env(safe-area-inset-top) + 16px);inset-inline:16px}
+body .map-tools #area,body .map-pane .map-tools #locate {
+  --depth:3px;
+  height:45px;
+  background:white;
+  border-radius:17px;
+  border:2px solid #eeeaf3;
+  font:850 16px var(--round);
+  color:var(--obsidian);
+}
+body .map-tools #area {padding:0 16px}
+body .map-pane .map-tools #locate {width:47px;display:grid;place-items:center}
+#locate svg {width:25px;fill:currentColor}
+#nearby-content .board-content {padding-bottom:100px}
+#nearby-content:has(.nearby-vehicle) {padding-bottom:100px}
+.nearby-toolbar {padding:19px 0 12px;gap:10px}
+.nearby-toolbar button {--depth:3px;min-height:41px;border-radius:15px;font-size:15px;padding-inline:15px;background:white}
+.nearby-toolbar button[aria-pressed=true] {--shadow:#130d1e;background:var(--obsidian);color:white;border-color:var(--obsidian)}
+#feed-state {font:800 13px var(--round)}
+#nearby-panel .stop-top {align-items:center}
+.stop-top {padding:0 0 15px;gap:12px}
+.stop-top small {font:800 14px var(--round);color:#82728e}
+.stop-top h2,#nearby-panel .stop-top h2 {font:950 23px/1.15 var(--round);letter-spacing:-.02em}
+.arrows {gap:8px}
+body .arrows button {--depth:3px;width:39px;height:39px;border-radius:14px;font:800 28px/1 var(--round);padding-bottom:4px}
+.line-schedule {padding:10px 0;gap:3px 12px}
+.route-badge,.nearby-vehicle b {font:900 15px var(--round);padding:7px 10px;color:#40295c;background:#f0e8fc;border-radius:13px}
+body .route-badge {--depth:3px;--shadow:#d3bfe9;border-color:#e6daf6}
+.departure-summary {font:750 16px/1.32 var(--round);border-radius:12px;padding:5px 2px}
+.departure-summary b {font:950 17px var(--round)}
+.departure-summary b.predicted {color:#08765c}
+.time-strip span {font-weight:800;border-radius:12px}
+.nearby-vehicle span {font-size:15px}
+.nearby-vehicle small {font-size:13px}
+body dialog:not(#app-menu) {border-radius:24px}
+body button:enabled:is(:active,.pressed):is(.primary,.card-action,.journey button,.arrows button,.route-badge,.text-button,.saved-trip,#settings button,#hide-route,#area,#locate,#launcher,#dismiss-menu,#app-menu .tab,.nearby-toolbar button) {
+  translate:0 var(--depth);
+  scale:.99;
+  box-shadow:0 0 0 var(--shadow);
+}
+@media(max-width:759px) {
+  .map-home #nearby-panel {border-radius:26px 26px 0 0;margin-top:-19px}
+  .map-home .map-pane {height:38%}
+  .map-home .leaflet-bottom {bottom:19px}
+  body:has(#planner:not([hidden])) aside {padding-bottom:calc(114px + var(--safe))}
+  .trip-guide {bottom:0}
+}
+@media(max-width:370px) {
+  #nearby-panel .stop-top h2 {font-size:20px}
+  .nearby-toolbar button {padding-inline:10px}
+  .arrows {gap:5px}
+  body .arrows button {width:34px}
+}
+@media(min-width:760px) {
+  #app-menu {right:24px;bottom:26px;border-radius:32px}
+  #nearby-content .board-content {padding-bottom:24px}
+}
+.still :is(button,#app-menu,#reduce-motion:before),.still #app-menu::backdrop {transition:none;animation:none}
+@media(prefers-reduced-motion:reduce) {
+  body :is(button,#app-menu,#reduce-motion:before),#app-menu::backdrop {transition:none;animation:none}
+}
+#settings #about {margin:0;width:100%}
+@media(max-width:759px) {
+  .map-home #nearby-panel {position:relative;padding-top:18px}
+  .nearby-toolbar {order:2;padding:20px 84px 26px 0;min-height:104px;border-top:1px solid var(--edge)}
+  .nearby-toolbar button {flex:1;min-width:0;padding-inline:3px;min-height:50px}
+  #feed-state {position:absolute;left:16px;top:-56px;background:white;padding:5px 11px;border-radius:14px;box-shadow:0 2px 7px #24143118}
+  #feed-state:empty {display:none}
+  .map-home .map-pane #location-note:not([hidden]) {bottom:84px}
+  #nearby-content .board-content,#nearby-content:has(.nearby-vehicle) {padding-bottom:12px}
+}

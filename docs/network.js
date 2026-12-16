@@ -1,7 +1,7 @@
 let stations = [], lines = [], stationById = new Map(), lineById = new Map();
 const stationMarkers = L.layerGroup().addTo(map);
 
-const screenNames = {map:'Explore',plan:'Where to?',stops:'Stations',lines:'Station or line',saved:'Your favorites'};
+const screenNames = {map:'Explore',plan:'Where to?',stops:'Stations',lines:'Station or line',saved:'Your favorites',settings:'Settings'};
 const clean = value => value.toLowerCase().normalize('NFKD').replace(/[\u0591-\u05c7'’".]/g,'').trim();
 const nameOf = s => hebrewUI ? nativeName(s[1]) : englishName(s[2] || s[1]);
 function makeButton(label, action, css='list-item') {
@@ -134,7 +134,7 @@ function lineNumber(value) {
 }
 function updateScreen(t){
   if(t==='stops' && chosen.from?.stops){delete chosen.from;$('#from').value='';}
-  const section=$('#explore');section.replaceChildren();section.hidden=t==='plan';
+  const section=$('#explore');section.replaceChildren();section.hidden=t==='plan'||t==='settings';
   $('#screen-title').textContent=screenNames[t];$('#section-label').textContent=t==='plan'?'DIRECTIONS':'ISRAEL TRANSIT';
   if(t==='lines')lineBrowser(section);
 

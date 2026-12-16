@@ -3,7 +3,7 @@ const hebrewUI=uiLanguage==='he';
 document.documentElement.lang=uiLanguage;
 document.documentElement.dir=hebrewUI?'rtl':'ltr';
 const languageButton=document.getElementById('language');
-languageButton.textContent=hebrewUI?'EN':'עברית';
+languageButton.textContent=hebrewUI?'English':'עברית';
 languageButton.lang=hebrewUI?'en':'he';
 languageButton.title=hebrewUI?'החלפה לאנגלית':'Switch to Hebrew';
 languageButton.onclick=()=>{
@@ -15,7 +15,12 @@ languageButton.onclick=()=>{
 const hebrewCopy=Object.fromEntries(`
 Israel transit|תחבורה בישראל
 Main navigation|ניווט ראשי
-More options|אפשרויות נוספות
+Open menu|פתיחת תפריט
+Live|זמן אמת
+Plan|תכנון
+Settings|הגדרות
+Language|שפה
+Reduce motion|הפחתת תנועה
 Live view|סביבי
 Plan a ride|תכנון נסיעה
 Search|חיפוש

@@ -7,7 +7,6 @@
 .search-result svg {flex:0 0 20px;width:20px;height:20px;color:#604b6c}
 .address-submit {position:absolute;inset-inline-end:3px;top:2px;height:42px;width:42px;padding:0;border:0;background:white;color:#41304e;font-size:25px}
 .map-pane #location-note:not([hidden]) {display:block;position:absolute;z-index:610;left:12px;bottom:78px;max-width:min(300px,calc(100% - 24px));padding:8px 12px;background:white;color:#31243b;border:1px solid #d8cddd;border-radius:6px}
-#language {min-width:38px;min-height:36px;padding:4px 8px;color:inherit;background:transparent;border:1px solid #897b90;border-radius:5px;cursor:pointer}
 html[dir=rtl] body {font-family:'Miriam Libre',sans-serif}
 html[dir=rtl] #map, .time-strip {direction:ltr}
 html[dir=rtl] .list-item,html[dir=rtl] .options button {text-align:start}
@@ -20,16 +19,7 @@ html[dir=rtl] .list-item,html[dir=rtl] .options button {text-align:start}
 :root {--obsidian:#1c1525;--mint:#95e5c7;--soft:#f3eff6}
 html,body {height:100%;overflow:hidden}
 body {height:100dvh;display:flex;flex-direction:column;background:#f7f5f9}
-header {flex:none;height:auto;min-height:0;padding:env(safe-area-inset-top) 12px 0;background:var(--obsidian);display:flex;align-items:center;gap:8px;flex-wrap:nowrap;border:0}
-.brand {margin-inline-end:auto}
-.brand .rabbi-mark {width:34px;height:34px;border-radius:7px}
-.brand-wordmark {width:126px}
-#saved-link,#about {margin:0;padding:0;width:36px;height:36px;color:#f7f4fa;background:none;border:0;font:23px Arial}
-#language {font-size:12px;min-width:42px}
-header nav {order:1;position:static;flex:1;display:flex;justify-content:space-evenly;gap:4px;padding:0;margin:0;background:transparent;border:0}
-header nav .tab {display:flex;align-items:center;justify-content:center;gap:7px;min-height:57px;background:none;color:#c3b9ca;padding:0 4px;font-size:13px;white-space:nowrap;border-radius:0}
 
-header nav .tab.active {color:white;background:none;box-shadow:inset 0 -3px 0 var(--mint);border-radius:0}
 main,body.map-home main {display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 aside {width:min(100%,680px);align-self:center;max-height:none;flex:1;min-height:0;overflow:auto;margin:0;border:0;border-radius:0;padding:22px 18px calc(24px + env(safe-area-inset-bottom));background:white}
 aside:before,.view-heading small,.map-home aside,.map-pane,#nearby-panel,#hide-route,.route-open .map-tools,body:not([data-view=plan]) #status {display:none}
@@ -95,15 +85,11 @@ body:has(#planner:not([hidden])) #submit {position:static;margin:15px 0;width:10
 body:has(#planner:not([hidden])) aside {padding-bottom:24px}
 .trip-guide {bottom:0;max-height:55dvh}
 @media(max-width:365px){
-  header {padding-inline:10px;gap:4px}
-  .brand-wordmark {width:108px}
-  header nav .tab {font-size:12px}
   .map-home #nearby-panel {padding-inline:10px}
   .stop-top h2 {font-size:16px}
   .arrows button {width:30px}
 }
 @media(min-width:760px){
-  header {padding:10px 24px;flex-wrap:nowrap}
 
   .map-home main {display:grid;grid-template-columns:minmax(340px,430px) 1fr;grid-template-rows:100%}
   .map-home #nearby-panel {grid-column:1;grid-row:1;padding-inline:22px}
@@ -126,11 +112,6 @@ body:has(#planner:not([hidden])) aside {padding-bottom:24px}
 .map-home .leaflet-control-zoom {display:none}
 .map-home #nearby-content .stop-top {max-height:40%;overflow:auto}
 
-#more {order:2;background:none;color:white;border:0;font:15px Arial;letter-spacing:1px;min-height:44px;padding:0 4px}
-#app-menu {position:fixed;inset:calc(53px + env(safe-area-inset-top)) 10px auto auto;margin:0;padding:7px;background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 36px #23113223}
-html[dir=rtl] #app-menu {right:auto;left:10px}
-#app-menu button {display:block;text-align:start;color:var(--obsidian);font:500 14px var(--terminal);padding:10px 14px;height:auto;min-height:44px;width:100%;border:0;background:white}
-#app-menu button:hover {background:var(--soft)}
 .departure-summary {display:flex;align-items:center;text-align:start;gap:10px;min-height:49px;min-width:0;padding:4px 0;background:none;border:0;color:var(--obsidian);font-size:14px}
 .departure-summary span {flex:1;overflow-wrap:anywhere}
 .departure-summary b {white-space:nowrap;font-size:15px;font-weight:600}
@@ -142,14 +123,8 @@ html[dir=rtl] #app-menu {right:auto;left:10px}
 #nearby-panel .stop-top {align-items:flex-end}
 #nearby-panel .stop-top h2 {font-size:20px}
 @media(max-width:759px){
-  header .brand-wordmark {display:none}
-  header .brand {margin:0}
-  header .brand .rabbi-mark {width:30px;height:30px}
-  header nav .tab {font-size:clamp(11px,3.4vw,14px)}
   .map-home #nearby-panel {padding-inline:clamp(12px,5vw,20px)}
   .map-home .map-pane {height:36%}
 }
 @media(min-width:760px){
-  header nav {max-width:480px;margin-inline:auto}
-  header .brand {margin:0}
 }

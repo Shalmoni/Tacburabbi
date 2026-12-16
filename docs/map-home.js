@@ -1,8 +1,5 @@
 let mapStop, boardTimer, liveTimer, boardRequest=0;
 let searchText='';
-$('#app-menu').addEventListener('click',event=>{
-  if(event.target.closest('button'))$('#app-menu').hidePopover();
-});
 const snapshotURL=document.querySelector('meta[name="open-bus-snapshot"]').content;
 const localText=(english,hebrew)=>hebrewUI?hebrew:english;
 
@@ -27,7 +24,7 @@ async function attachLiveBoard(stop, scheduledBoard) {
     if(!section.isConnected || mapStop!==stop)return;
     const now=Date.now();
     section.replaceChildren();
-    const title=makeButton(group.label,()=>goToLine(group.route),'route-badge');
+    const title=document.createElement('strong');
     title.textContent=hebrewUI?'תחזיות הגעה בזמן אמת':'Live arrival estimates';
     section.append(title);
     for(const trip of response.arrivals){
