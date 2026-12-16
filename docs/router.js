@@ -3,7 +3,22 @@ if (typeof importScripts === 'function') {
   importScripts('estimates.js'+version,'stop-board.js'+version);
 }
 let D,stopList;const distance=(a,b)=>{let x=(a[1]-b[1])*111320,y=(a[2]-b[2])*111320*Math.cos(a[1]*Math.PI/180);return Math.hypot(x,y)};
-onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz'+new URL(self.location.href).search);if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='board'){
+onmessage=async({data:q})=>{try{if(q.type==='load'){let r=await fetch('timetable.json.gz'+new URL(self.location.href).search);if(!r.ok)throw Error('Timetable download failed');D=await readPackedJson(r);stopList=Object.entries(D.stops);postMessage({type:'ready',count:stopList.length,built:D.built,range:[Object.values(D.calendar).reduce((v,c)=>c[0]<v?c[0]:v,'99999999'),Object.values(D.calendar).reduce((v,c)=>c[1]>v?c[1]:v,'00000000')]});return}if(!D)throw Error('Timetable is still loading');if(q.type==='search'){let term=q.text.toLowerCase();postMessage({type:'search',field:q.field,items:stopList.filter(([id,s])=>(s[0]+' '+s[3]+' '+s[4]).toLowerCase().includes(term)).slice(0,14).map(([id,s])=>({id,name:s[0],code:s[3],desc:s[4],lat:s[1],lon:s[2]}))});return}if(q.type==='vehicles'){
+  const records=await fetchVehicles(q.snapshot);
+  const now=Date.now();
+  const vehicles=[];
+  for (const record of records.values()) {
+    if (!record || now-record.recorded>180000) continue;
+    const type=D.routes[record.route]?.[2];
+    if (type!=='2' && type!=='3') continue;
+    if (!(record.lat>=q.south && record.lat<=q.north && record.lon>=q.west && record.lon<=q.east)) continue;
+    vehicles.push({id:record.route+'/'+record.start,route:record.route,lat:record.lat,lon:record.lon,
+      recorded:record.recorded,number:type==='2'?record.trainNumber:null});
+  }
+  postMessage({type:'vehicles',request:q.request,vehicles,available:records.size>0});
+  return;
+}
+if(q.type==='board'){
   await stopBoard(q);
   return;
 }

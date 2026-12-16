@@ -54,7 +54,7 @@ function startJourney(journey, stops, initialStep=0) {
     };
     guide.querySelector('.advance').focus();
   }
-  guide.addEventListener('close', () => { guide.remove(); if(!document.querySelector('.trip-guide'))window.dispatchEvent(new CustomEvent('trip-target',{detail:null})); if(marker)map.removeLayer(marker); sessionStorage.removeItem('derech-guidance'); }, {once:true});
+  guide.addEventListener('close', () => { guide.remove(); if(!document.querySelector('.trip-guide'))hideRouteMap(); if(!document.querySelector('.trip-guide'))window.dispatchEvent(new CustomEvent('trip-target',{detail:null})); if(marker)map.removeLayer(marker); sessionStorage.removeItem('derech-guidance'); }, {once:true});
   render();
   guide.show();
 }

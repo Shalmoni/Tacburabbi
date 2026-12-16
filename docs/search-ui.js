@@ -1,5 +1,5 @@
 // Icons are decorative. The button's accessible name includes the result type.
-function searchResult(kind, label, action) {
+function transitIcon(kind) {
   const paths = {
     City:'M3 21V9h7v12m0-17h10v17M1 21h22M6 12v2m8-7v2m3-2v2m-3 3v2m3-2v2',
     Stop:'M8 21h8m-4 0V10M6 3h12v7H6z',
@@ -8,9 +8,13 @@ function searchResult(kind, label, action) {
     Place:'M12 22s8-9 8-14a8 8 0 0 0-16 0c0 5 8 14 8 14z M15 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
   };
   const key=paths[kind]?kind:(kind==='Neighborhood'||kind==='Locality'?'Place':kind==='Light rail'||kind==='Metro'?'Train':'Place');
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[key]+'"/></svg>';
+}
+
+function searchResult(kind, label, action) {
   const button=makeButton('',action,'list-item search-result');
   button.setAttribute('aria-label',kind+' · '+label);
-  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[key]+'"/></svg>';
+  button.innerHTML=transitIcon(kind);
   const text=document.createElement('span');text.dir='auto';text.textContent=label;
   button.append(text);return button;
 }

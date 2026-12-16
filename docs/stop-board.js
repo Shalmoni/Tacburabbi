@@ -69,7 +69,7 @@ async function stopBoard(q) {
           if (!eta && scheduled < current) continue;
           if (record && now-record.recorded<=180000 && p.d?.[i]<=record.meters) continue;
           const offset = eta ? Math.round((eta-now)/1000) : scheduled-current;
-          items.push({line,head:p.h,routeType,time:scheduled-day*86400,
+          items.push({line,route:p.r,head:p.h,routeType,time:scheduled-day*86400,
             offset,eta,recorded:eta ? record.recorded : undefined});
         }
       }

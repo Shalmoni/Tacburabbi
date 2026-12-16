@@ -7,14 +7,28 @@ languageButton.textContent=hebrewUI?'EN':'עברית';
 languageButton.lang=hebrewUI?'en':'he';
 languageButton.title=hebrewUI?'החלפה לאנגלית':'Switch to Hebrew';
 languageButton.onclick=()=>{
-  const center=map.getCenter();
-  sessionStorage.setItem('tachbu-language-view',JSON.stringify({lat:center.lat,lon:center.lng,zoom:map.getZoom(),tab:currentTab,stop:mapStop?.[0],chosen}));
+
+  sessionStorage.setItem('tachbu-language-view',JSON.stringify({area:manualArea,tab:currentTab,stop:mapStop?.[0],query:searchText,chosen}));
   localStorage.setItem('tachbu-language',hebrewUI?'en':'he');
   location.reload();
 };
 const hebrewCopy=Object.fromEntries(`
 Israel transit|תחבורה בישראל
 Main navigation|ניווט ראשי
+Live view|סביבי
+Plan a ride|תכנון נסיעה
+Search|חיפוש
+Choose area|בחירת אזור
+City, station or stop number|עיר, תחנה או מספר תחנה
+Vehicles|כלי רכב
+Close map|סגירת מפה
+Station or line|תחנה או קו
+Station name, stop number or line|שם תחנה, מספר תחנה או קו
+Nearby stations|תחנות קרובות
+Previous station|תחנה קודמת
+Next station|תחנה הבאה
+Back to search|חזרה לחיפוש
+View nearby|הצגה בסביבה
 Map|מפה
 Directions|מסלול
 Lines|קווים

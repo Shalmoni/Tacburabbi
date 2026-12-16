@@ -1,44 +1,13 @@
-const mapQuery = $('#map-query'), matchesBox = $('#map-matches'), mapCard = $('#map-card');
-let mapStop, locationPin, selectedPin, placeRequest;
+let mapStop, boardTimer, liveTimer, boardRequest=0;
+let searchText='';
+const snapshotURL=document.querySelector('meta[name="open-bus-snapshot"]').content;
+const localText=(english,hebrew)=>hebrewUI?hebrew:english;
 
-let liveTimer, boardTimer, boardRequest=0;
-function closeMapSelection() {
+function closeMapSelection(){
   clearTimeout(liveTimer);
   clearTimeout(boardTimer);
   boardRequest++;
-  mapStop = null;
-  if (selectedPin) { selectedPin.remove(); selectedPin = null; }
-  mapCard.hidden = true;
-  matchesBox.hidden = true;
-  placeRequest?.abort();
-}
-
-function card(title, subtitle, lat, lon) {
-  closeMapSelection();
-  mapQuery.blur();
-  mapQuery.value = '';
-  mapCard.replaceChildren();mapCard.scrollTop=0;
-  const heading = document.createElement('h2'), meta = document.createElement('small');
-  heading.dir = 'auto';
-  heading.textContent = title;
-  meta.textContent = subtitle;
-  mapCard.append(makeButton('Close', closeMapSelection, 'card-close'), meta, heading);
-  mapCard.hidden = false;
-  selectedPin = L.circleMarker([lat,lon], {radius:14,color:'#a06d27',weight:4,fill:false,interactive:false}).addTo(map);
-}
-
-function openMapStation(s, center=false) {
-  if (currentTab !== 'map') tab('map');
-  if (center) map.setView([s[4],s[5]],16);
-  card(nameOf(s), 'STOP '+s[3], s[4], s[5]);
-  mapStop = s;
-  const board = document.createElement('div');
-  board.id = 'map-departures';
-  board.setAttribute('aria-live','polite');
-  board.textContent = ready ? 'Checking departures…' : $('#status').textContent;
-  mapCard.append(board, makeButton('Directions here',()=>stationAction(s,'to'),'card-action'), makeButton('From here',()=>stationAction(s,'from'),'card-action'));
-  requestMapDepartures();
-  attachLiveBoard(s,board);
+  mapStop=null;
 }
 
 async function attachLiveBoard(stop, scheduledBoard) {
@@ -50,12 +19,12 @@ async function attachLiveBoard(stop, scheduledBoard) {
   const {LiveProvider}=await import('./live-provider.js?v='+document.documentElement.dataset.build);
   const provider=new LiveProvider(endpoint);
   async function refresh(){
-    if(!section.isConnected || mapStop!==stop || mapCard.hidden)return;
+    if(!section.isConnected || mapStop!==stop)return;
     const response=document.hidden?{arrivals:[]}:await provider.arrivals(stop[0]);
-    if(!section.isConnected || mapStop!==stop || mapCard.hidden)return;
+    if(!section.isConnected || mapStop!==stop)return;
     const now=Date.now();
     section.replaceChildren();
-    const title=document.createElement('strong');
+    const title=makeButton(group.label,()=>goToLine(group.route),'route-badge');
     title.textContent=hebrewUI?'תחזיות הגעה בזמן אמת':'Live arrival estimates';
     section.append(title);
     for(const trip of response.arrivals){
@@ -81,12 +50,16 @@ function requestMapDepartures() {
   boardTimer=setTimeout(requestMapDepartures,30000);
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!mapStop)return;
   if(document.hidden){
+    stopTracking();
+    if(!mapStop)return;
     boardRequest++;
     clearTimeout(boardTimer);
     $('#map-departures').textContent='Checking departures…';
-  }else requestMapDepartures();
+  }else {
+    if(currentTab==='map')startTracking();
+    requestMapDepartures();
+  }
 });
 
 function renderMapDepartures(data) {
@@ -96,7 +69,7 @@ function renderMapDepartures(data) {
   const groups = new Map();
   for(const trip of data.items){
     const label=rideLabel(trip), key=JSON.stringify([label,trip.head]);
-    if(!groups.has(key))groups.set(key,{label,head:localeName(trip.head),times:new Map()});
+    if(!groups.has(key))groups.set(key,{label,route:trip.route,head:localeName(trip.head),times:new Map()});
     const times=groups.get(key).times;
     if(trip.eta || !times.has(trip.time))times.set(trip.time,trip);
   }
@@ -104,8 +77,8 @@ function renderMapDepartures(data) {
   board.textContent = live ? (hebrewUI?'ירוק · הערכה לפי מיקום האוטובוס':'Green times use recent bus positions')
     : data.items.length ? 'Scheduled departures · rest of service day' : 'No more scheduled departures today.';
   for(const [key,group] of groups){
-    const row=document.createElement('section'),title=document.createElement('strong'),head=document.createElement('span'),strip=document.createElement('div');
-    row.className='line-schedule'; title.textContent=group.label;head.dir='auto';head.textContent=group.head;
+    const row=document.createElement('section'),title=makeButton(group.label,()=>goToLine(group.route),'route-badge'),head=document.createElement('span'),strip=document.createElement('div');
+    row.className='line-schedule'; head.dir='auto';head.textContent=group.head;
     strip.className='time-strip';strip.tabIndex=0;strip.dataset.key=key;
     strip.setAttribute('role','group');strip.setAttribute('aria-label',group.label+' '+group.head+' departure times');
     for(const trip of group.times.values()){
@@ -128,112 +101,397 @@ function renderMapDepartures(data) {
   }
 }
 
-function openPlace(title,lat,lon,city) {
-  map.setView([lat,lon],15);
-  card(title,city?(city.kind||'City').toUpperCase():'ADDRESS',lat,lon);
-  if (city) mapCard.append(makeButton('Directions here',()=>{tab('plan');chooseCity(city,'to');$('#from').focus()},'card-action'));
-  const label=document.createElement('p'); label.textContent='Nearby stops';mapCard.append(label);
-  for (const {s,meters} of nearbyPlaceStops(lat,lon).slice(0,3))
-    mapCard.append(makeButton(nameOf(s)+' · '+Math.round(meters)+' m',()=>openMapStation(s,true)));
-}
-
-async function searchAddresses() {
-  const query=mapQuery.value.trim();
-  if(!query){mapQuery.focus();return}
-  placeRequest?.abort();placeRequest=new AbortController();
-  matchesBox.hidden=false; matchesBox.textContent='Searching addresses…';
-  try{
-    const places=await addressLookup(query,placeRequest.signal);
-    matchesBox.replaceChildren();
-    for(const place of places)matchesBox.append(searchResult('Address',localeName(place.display_name),()=>openPlace(localeName(place.display_name),+place.lat,+place.lon)));
-    if(!places.length)matchesBox.textContent='No matching address.';
-  }catch(error){if(error.name!=='AbortError')matchesBox.textContent='Address search unavailable. Try again.'}
-}
-
-function renderMapMatches() {
-  placeRequest?.abort();
-  matchesBox.replaceChildren();
-  const query=mapQuery.value.trim(), term=clean(query);
-  matchesBox.hidden=!term || currentTab!=='map';
-  if(matchesBox.hidden)return;
-  for(const {city} of cityMatches(query))
-    matchesBox.append(searchResult(city.kind||'City',city.name,()=>openPlace(city.name,city.lat,city.lon,city)));
-  const lineTerm=lineNumber(term.replace(/^(bus|line|קו)\s+/,''));
-  const routes=lines.filter(l=>lineNumber(l[1]).startsWith(lineTerm)).sort((a,b)=>Number(lineNumber(b[1])===lineTerm)-Number(lineNumber(a[1])===lineTerm));
-  for(const l of routes.slice(0,4)) matchesBox.append(searchResult(rideLabel({routeType:l[4]}),rideLabel({routeType:l[4],line:l[1]}).split(' ').at(-1)+' · '+l[2],()=>{
-    tab('lines'); mapQuery.value='';activeLine=l;
-    if(ready)openLine(l);else $('#explore').textContent='Loading line timetable…';
-  }));
-  for(const s of matchesStation(query.replace(/^(stop|station|תחנה)\s+/i,'')).slice(0,5)) matchesBox.append(searchResult('Stop',s[3]+' · '+nameOf(s),()=>openMapStation(s,true)));
-  if(!matchesBox.childElementCount)matchesBox.textContent='No local matches. Press Search to look up an address.';
-}
-let activeLine;
-worker.addEventListener('message',({data})=>{
-  if(data.type==='ready'&&currentTab==='lines'&&activeLine)openLine(activeLine);
-});
-mapQuery.oninput=()=>{closeMapSelection();renderMapMatches()};
-mapQuery.onfocus=renderMapMatches;
-$('#submit-map-search').onclick=searchAddresses;
-mapQuery.enterKeyHint='search';
-mapQuery.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchAddresses()}if(e.key==='Escape'){matchesBox.hidden=true;mapQuery.blur()}};
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('.map-search'))matchesBox.hidden=true});
-
-let locationAttempt=0, accuracyRing;
-const locateButton=$('#locate'), locationNote=$('#location-note');
-
-function locationMessage(text){
-  locationNote.textContent=text;
-  locationNote.hidden=!text;
-}
-
-function locateRider(automatic=false) {
-  const attempt=++locationAttempt, initial=map.getCenter();
-  if(!automatic){
-    closeMapSelection();
-    locationMessage('Finding your location…');
+function stopDetail(stop, container, nearbyIndex) {
+  closeMapSelection();
+  mapStop=stop;
+  container.replaceChildren();
+  const top=document.createElement('div');
+  top.className='stop-top';
+  const name=document.createElement('div');
+  const heading=document.createElement('h2');
+  heading.textContent=nameOf(stop);
+  heading.dir='auto';
+  const meta=document.createElement('small');
+  meta.textContent=ui('Stop')+' '+stop[3];
+  name.append(meta,heading);
+  const favorite=makeButton('',()=>{
+    toggleFavorite('stations',stop[0]);
+    labelFavorite();
+  },'favorite');
+  function labelFavorite(){
+    const on=favorites('stations').includes(stop[0]);
+    favorite.textContent=on?'★':'☆';
+    favorite.setAttribute('aria-label',ui(on?'★ Saved station':'☆ Save station'));
+    favorite.setAttribute('aria-pressed',String(on));
   }
-  if(!window.isSecureContext || !navigator.geolocation){
-    locationMessage('Open the HTTPS app link in your phone browser to use location.');
+  labelFavorite();
+  top.append(name,favorite);
+  if(nearbyIndex!==undefined){
+    const distance=Math.round(localCenter.distanceTo([stop[4],stop[5]]));
+    meta.textContent+=' · '+distance+localText(' m',' מ׳');
+    const arrows=document.createElement('div');
+    arrows.className='arrows';
+    const previous=makeButton('‹',()=>stepStation(-1),'prev');
+    const next=makeButton('›',()=>stepStation(1),'next');
+    previous.setAttribute('aria-label',ui('Previous station'));
+    next.setAttribute('aria-label',ui('Next station'));
+    previous.disabled=next.disabled=localStops.length<2;
+    arrows.append(previous,(nearbyIndex+1)+'/'+localStops.length,next);
+    top.append(arrows);
+  }
+  const board=document.createElement('div');
+  board.id='map-departures';
+  board.textContent=ready?'Checking departures…':$('#status').textContent;
+  const contents=document.createElement('div');
+  contents.className='board-content';
+  contents.append(board,makeButton('Directions here',()=>stationAction(stop,'to'),'card-action'),
+    makeButton('From here',()=>stationAction(stop,'from'),'card-action'));
+  container.append(top,contents);
+  requestMapDepartures();
+  attachLiveBoard(stop,board);
+}
+
+function goToLine(id){
+  const line=lineById.get(id);
+  if(!line)return;
+  if(currentTab!=='lines') {
+    searchText=line[1];
+    tab('lines');
+  }
+  openLine(line);
+}
+
+function openSearchStop(stop){
+  if(currentTab!=='lines')tab('lines');
+  const section=$('#explore');
+  const detail=document.createElement('div');
+  const back=makeButton('Back to search',()=>lineBrowser(section),'text-button');
+  const live=makeButton('View nearby',()=>setArea([stop[4],stop[5]],nameOf(stop)),'text-button');
+  section.replaceChildren(back,live,detail);
+  $('aside').scrollTop=0;
+  stopDetail(stop,detail);
+}
+
+function lineBrowser(section){
+  closeMapSelection();
+  const input=document.createElement('input');
+  input.id='lookup';
+  input.type='search';
+  input.placeholder=ui('Station name, stop number or line');
+  input.setAttribute('aria-label',input.placeholder);
+  input.value=searchText;
+  const results=document.createElement('div');
+  results.id='lookup-results';
+  section.replaceChildren(input,results);
+  input.oninput=()=>{
+    searchText=input.value;
+    renderSearch();
+  };
+  renderSearch();
+}
+
+function renderSearch(){
+  const box=$('#lookup-results');
+  if(!box)return;
+  box.replaceChildren();
+  const text=searchText.trim();
+  if(!stations.length){
+    box.textContent='Loading national timetable…';
     return;
   }
-  locateButton.setAttribute('aria-busy','true');
-  function finish(){locateButton.removeAttribute('aria-busy')}
-  function found({coords}){
-    if(attempt!==locationAttempt)return;
-    finish();
-    const point=[coords.latitude,coords.longitude];
-    locationPin?.remove();accuracyRing?.remove();
-    accuracyRing=L.circle(point,{radius:coords.accuracy,stroke:false,fillColor:'#2277c8',fillOpacity:.12,interactive:false}).addTo(map);
-    locationPin=L.circleMarker(point,{radius:8,color:'white',weight:3,fillColor:'#2277c8',fillOpacity:1}).addTo(map).bindTooltip('Your location');
-    if(!automatic || (currentTab==='map'&&!mapStop&&!mapQuery.value&&map.getCenter().equals(initial))){
-      map.setView(point,16);
-    }
-    locationMessage(automatic?'':'Location found · accurate to about '+Math.max(1,Math.round(coords.accuracy))+' m');
+  const number=lineNumber(text.replace(/^(bus|line|קו)\s+/i,''));
+  const matchedStops=text?matchesStation(text.replace(/^(stop|station|תחנה)\s+/i,'')):nearbyPlaceStops(localCenter.lat,localCenter.lng).filter(x=>x.meters<1200).slice(0,8).map(x=>x.s);
+  const matchedLines=text?lines.filter(l=>lineNumber(l[1]).startsWith(number)||clean(l.slice(2).join(' ')).includes(clean(text)))
+    .sort((a,b)=>Number(lineNumber(b[1])===number)-Number(lineNumber(a[1])===number)):[];
+  const addStop=s=>box.append(searchResult('Stop',s[3]+' · '+nameOf(s),()=>openSearchStop(s)));
+  const addLine=l=>box.append(searchResult(rideLabel({routeType:l[4]}),rideLabel({routeType:l[4],line:l[1]})+' · '+l[2],()=>openLine(l)));
+  if(!text){
+    const title=document.createElement('h3');
+    title.textContent=manualArea?manualArea.name:ui('Nearby stations');
+    box.append(title);
   }
-  function request(precise){
-    navigator.geolocation.getCurrentPosition(found,error=>{
-      if(attempt!==locationAttempt)return;
-      if(precise && error.code!==1){
-        if(!automatic)locationMessage('Trying an approximate location…');
-        request(false);
-        return;
-      }
-      finish();
-      if(automatic){locationMessage('');return}
-      locationMessage(error.code===1?'Allow Location for this site in your browser settings, then tap Near me again.':error.code===3?'Location timed out. Tap Near me to retry.':'Check that phone Location Services are on, then tap Near me again.');
-    },{enableHighAccuracy:precise,maximumAge:precise?0:60000,timeout:precise?10000:15000});
-  }
-  request(true);
+  for(const s of matchedStops.filter(s=>s[3]===text))addStop(s);
+  for(const l of matchedLines.filter(l=>lineNumber(l[1])===number))addLine(l);
+  for(const s of matchedStops.filter(s=>s[3]!==text))addStop(s);
+  for(const l of matchedLines.filter(l=>lineNumber(l[1])!==number).slice(0,18))addLine(l);
+  if(!matchedLines.length&&!matchedStops.length)box.append(ui('No matching stations.'));
 }
-locateButton.onclick=()=>locateRider();
-new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('#map'));
+
+const vehiclePins=L.layerGroup().addTo(map);
+const livePanel=$('#nearby-content');
+const startPoint=[32.074,34.781];
+let manualArea={point:startPoint,name:localText('Tel Aviv · example','תל אביב · דוגמה')};
+let localCenter=L.latLng(startPoint),localStops=[],selectedStop,locationPin;
+let vehicles=[],vehicleTimer,vehicleRequest=0,viewMode='stops',watchId;
+const gestures=[map.dragging,map.touchZoom,map.doubleClickZoom,map.scrollWheelZoom,map.boxZoom,map.keyboard];
+
+function leaveView(){
+  stopTracking();
+  closeMapSelection();
+  locationMessage('');
+  hideRouteMap();
+  stationMarkers.clearLayers();
+  locationPin?.remove();
+  livePanel.replaceChildren();
+}
+function showRouteMap(){
+  document.body.classList.add('route-open');
+  gestures.forEach(handler=>handler.enable());
+  map.invalidateSize({pan:false});
+}
+function hideRouteMap(){
+  document.body.classList.remove('route-open');
+  layers.forEach(layer=>layer.remove());
+  layers=[];
+}
+$('#hide-route').onclick=hideRouteMap;
+
+function enterLive(){
+  gestures.forEach(handler=>handler.disable());
+  map.closePopup();
+  livePanel.textContent='Loading national timetable…';
+  map.invalidateSize({pan:false});
+  map.setView(localCenter,16,{animate:false});
+  $('#area').textContent=manualArea?.name||localText('My location','המיקום שלי');
+  refreshNearby();
+  startTracking();
+}
+
+function refreshNearby(){
+  if(currentTab!=='map'||!stations.length)return;
+  const bounds=map.getBounds().pad(-0.045);
+  localStops=stations.filter(s=>bounds.contains([s[4],s[5]]))
+    .sort((a,b)=>localCenter.distanceTo([a[4],a[5]])-localCenter.distanceTo([b[4],b[5]]));
+  if(!localStops.includes(selectedStop))selectedStop=localStops[0];
+  if(!manualArea){
+    locationPin?.remove();
+    locationPin=L.circleMarker(localCenter,{radius:8,color:'#fff',weight:3,fillColor:'#2176db',fillOpacity:1,interactive:false}).addTo(map);
+  }
+  renderNearbyPanel();
+  requestVehicles();
+}
+
+function renderNearbyPanel(){
+  const stopsMode=viewMode==='stops';
+  $('#by-stop').setAttribute('aria-pressed',String(stopsMode));
+  $('#by-vehicle').setAttribute('aria-pressed',String(!stopsMode));
+  stationMarkers.clearLayers();
+  closeMapSelection();
+  livePanel.scrollTop=0;
+  let highlighted;
+  for(const s of localStops){
+    const selected=stopsMode&&s===selectedStop;
+    const marker=L.circleMarker([s[4],s[5]],{radius:selected?14:9,color:selected?'#25182f':'#796889',
+      fillColor:'#fff',weight:selected?4:1.5,fillOpacity:1,className:'stop-pin'}).addTo(stationMarkers);
+    marker.on('click',()=>selectLocal(s));
+    const pin=marker.getElement();
+    pin.setAttribute('role','button');
+    pin.setAttribute('aria-label',ui('Stop')+' '+s[3]+' '+nameOf(s));
+    pin.setAttribute('tabindex','0');
+    pin.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectLocal(s)}};
+    if(selected)highlighted=marker.bindTooltip(s[3],{permanent:true,direction:'top',offset:[0,-12],className:'stop-code'});
+  }
+  highlighted?.bringToFront();
+  if(locationPin&&!manualArea)locationPin.bringToFront();
+  drawVehiclePins();
+  if(!stopsMode){renderVehicleList();return}
+  if(selectedStop)stopDetail(selectedStop,livePanel,localStops.indexOf(selectedStop));
+  else livePanel.textContent=stations.length?localText('No stations in this area.','אין תחנות באזור זה.'):'Loading national timetable…';
+}
+function selectLocal(s){
+  selectedStop=s;
+  viewMode='stops';
+  renderNearbyPanel();
+}
+function stepStation(delta){
+  if(localStops.length)selectLocal(localStops[(localStops.indexOf(selectedStop)+delta+localStops.length)%localStops.length]);
+}
+let swipeStart;
+livePanel.addEventListener('touchstart',event=>{
+  swipeStart=event.touches.length===1&&!event.target.closest('.time-strip')?event.touches[0]:null;
+},{passive:true});
+livePanel.addEventListener('touchend',event=>{
+  if(!swipeStart||viewMode!=='stops')return;
+  const end=event.changedTouches[0],dx=end.clientX-swipeStart.clientX;
+  if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(end.clientY-swipeStart.clientY))stepStation((dx<0?1:-1)*(hebrewUI?-1:1));
+  swipeStart=null;
+},{passive:true});
+$('#by-stop').onclick=()=>{viewMode='stops';renderNearbyPanel()};
+$('#by-vehicle').onclick=()=>{viewMode='vehicles';renderNearbyPanel()};
+function requestVehicles(){
+  clearTimeout(vehicleTimer);
+  if(currentTab!=='map'||document.hidden||!ready||!stations.length)return;
+  if(!snapshotURL){
+    $('#feed-state').textContent=localText('Schedule only','לוח זמנים בלבד');
+    return;
+  }
+  const bounds=map.getBounds();
+  worker.postMessage({type:'vehicles',snapshot:snapshotURL,request:++vehicleRequest,
+    south:bounds.getSouth(),north:bounds.getNorth(),west:bounds.getWest(),east:bounds.getEast()});
+  vehicleTimer=setTimeout(requestVehicles,30000);
+}
+function vehicleName(v){
+  const line=lineById.get(v.route);
+  return ui(rideLabel({routeType:line[4],line:v.number||line[1]}));
+}
+function renderVehicles(data){
+  if(currentTab!=='map'||data.request!==vehicleRequest||document.hidden)return;
+  vehicles=data.vehicles.filter(v=>lineById.has(v.route)&&Date.now()-v.recorded<=180000)
+    .sort((a,b)=>localCenter.distanceTo([a.lat,a.lon])-localCenter.distanceTo([b.lat,b.lon]));
+  const status=$('#feed-state');
+  status.classList.toggle('connected',data.available);
+  status.textContent=data.available?localText('Live · ','זמן אמת · ')+vehicles.length:localText('Schedule only','לוח זמנים בלבד');
+  drawVehiclePins();
+  if(viewMode==='vehicles')renderVehicleList();
+}
+function drawVehiclePins(){
+  vehiclePins.clearLayers();
+  const size=map.getSize();
+  const taken=[];
+  if(!manualArea)taken.push(map.latLngToContainerPoint(localCenter));
+  if(selectedStop&&viewMode==='stops'){
+    const point=map.latLngToContainerPoint([selectedStop[4],selectedStop[5]]);
+    taken.push(point,point.subtract([0,30]));
+  }
+  // Keep overlapping vehicle reports in the list, with one legible label per cluster.
+  const priority=vehicles.slice().sort((a,b)=>Number(!!b.number)-Number(!!a.number));
+  for(const v of priority){
+    const point=map.latLngToContainerPoint([v.lat,v.lon]);
+    if(point.x<26 || point.x>size.x-26 || point.y<63 || point.y>size.y-27)continue;
+    if(taken.some(other=>Math.abs(point.x-other.x)<55 && Math.abs(point.y-other.y)<30))continue;
+    taken.push(point);
+    const name=vehicleName(v),train=lineById.get(v.route)[4]==='2';
+    const label=document.createElement('span');
+    label.innerHTML=transitIcon(train?'Train':'Bus');
+    label.append(train ? v.number||ui('Train') : name.split(' ').at(-1));
+    const icon=L.divIcon({className:'vehicle-pin'+(train?' rail':''),html:label,iconSize:[49,25],iconAnchor:[24,12]});
+    const age=Math.max(0,Math.round((Date.now()-v.recorded)/1000));
+    const description=name+' · '+localText(age+'s ago','לפני '+age+' שנ׳');
+    const marker=L.marker([v.lat,v.lon],{icon,title:description,alt:description,riseOnHover:true,autoPanOnFocus:false}).addTo(vehiclePins);
+    marker.on('click',()=>{
+      viewMode='vehicles';
+      renderNearbyPanel();
+      const row=Array.from(livePanel.querySelectorAll('button')).find(b=>b.dataset.vehicle===v.id);
+      row?.focus({preventScroll:true});
+      if(row)livePanel.scrollTop=row.offsetTop;
+    });
+  }
+}
+function renderVehicleList(){
+  const scroll=livePanel.scrollTop;
+  livePanel.replaceChildren();
+  if(!vehicles.length)livePanel.textContent=!snapshotURL||!$('#feed-state').classList.contains('connected')
+    ?localText('Vehicle positions unavailable. Check Stations for scheduled times.','אין נתוני מיקום כרגע. לוח הזמנים מופיע בתחנות.')
+    :localText('No recent vehicle reports in this area.','אין דיווחים עדכניים על כלי רכב באזור.');
+  for(const v of vehicles){
+    const row=makeButton('',()=>goToLine(v.route),'list-item nearby-vehicle');
+    row.dataset.vehicle=v.id;
+    const badge=document.createElement('b'),destination=document.createElement('span'),age=document.createElement('small');
+    badge.textContent=vehicleName(v);
+    destination.dir='auto';
+    destination.textContent=lineById.get(v.route)[2].split(/ ↔ |<->/).at(-1).replace(/\s*-\s*\d+$/,'');
+    const seconds=Math.max(0,Math.round((Date.now()-v.recorded)/1000));
+    age.textContent=hebrewUI?'לפני '+seconds+' שנ׳':seconds+'s ago';
+    row.append(badge,destination,age);
+    livePanel.append(row);
+  }
+  livePanel.scrollTop=scroll;
+}
+function stopTracking(){
+  clearTimeout(vehicleTimer);
+  locationRevision++;
+  vehicleRequest++;
+  $('#feed-state').classList.remove('connected');
+  $('#feed-state').textContent='';
+  if(viewMode==='vehicles')livePanel.replaceChildren();
+  vehicles=[];
+  vehiclePins.clearLayers();
+  if(watchId!==undefined)navigator.geolocation.clearWatch(watchId);
+  watchId=undefined;
+}
+function startTracking(){
+  if(document.hidden||currentTab!=='map')return;
+  requestVehicles();
+  if(!manualArea)locateRider();
+}
+function locationMessage(message){
+  $('#location-note').hidden=!message;
+  $('#location-note').textContent=message;
+}
+let locationRevision=0;
+function locateRider(){
+  if(!window.isSecureContext||!navigator.geolocation){
+    locationMessage(localText('GPS needs HTTPS. Choose an area or stop.','נדרש חיבור מאובטח למיקום. בחרו אזור או תחנה.'));
+    areaDialog.showModal();
+    return;
+  }
+  if(watchId!==undefined)navigator.geolocation.clearWatch(watchId);
+  const revision=++locationRevision;
+  locationMessage('Finding your location…');
+  watchId=navigator.geolocation.watchPosition(({coords})=>{
+    if(revision!==locationRevision||currentTab!=='map'||document.hidden)return;
+    locationMessage('');
+    const point=L.latLng(coords.latitude,coords.longitude);
+    if(!manualArea&&localCenter.distanceTo(point)<18&&locationPin&&map.hasLayer(locationPin))return;
+    if(manualArea)selectedStop=null;
+    manualArea=null;
+    localCenter=point;
+    $('#area').textContent=localText('My location','המיקום שלי');
+    map.setView(point,16,{animate:false});
+    vehiclePins.clearLayers();
+    vehicles=[];
+    refreshNearby();
+  },error=>{
+    if(revision!==locationRevision||currentTab!=='map')return;
+    locationMessage(error.code===1?localText('Location blocked. Choose an area.','המיקום חסום. בחרו אזור.'):
+      localText('Location unavailable. Retry or choose an area.','המיקום לא זמין. נסו שוב או בחרו אזור.'));
+  },{enableHighAccuracy:true,maximumAge:15000,timeout:12000});
+}
+function setArea(point,name){
+  locationRevision++;
+  areaDialog.close();
+  locationMessage('');
+  manualArea={point,name};
+  viewMode='stops';
+  localCenter=L.latLng(point);
+  selectedStop=null;
+  tab('map');
+}
+const areaDialog=$('#area-dialog');
+$('#area').onclick=()=>areaDialog.showModal();
+$('#close-area').onclick=()=>areaDialog.close();
+$('#locate').onclick=locateRider;
+function refreshAreaOptions(){
+  const query=$('#area-query').value.trim();
+  const box=$('#area-options');
+  box.replaceChildren();
+  if(!query)return;
+  for(const {city} of cityMatches(query))box.append(searchResult('City',city.name,()=>setArea([city.lat,city.lon],city.name)));
+  for(const s of matchesStation(query))box.append(searchResult('Stop',s[3]+' · '+nameOf(s),()=>setArea([s[4],s[5]],nameOf(s))));
+  if(!box.childElementCount)box.textContent='No matching stations.';
+}
+$('#area-query').oninput=refreshAreaOptions;
+function onTransitReady(){
+  requestMapDepartures();
+  requestVehicles();
+  const detail=$('#line-detail');
+  if(detail)worker.postMessage({type:'line',id:detail.dataset.id});
+}
 const previousLanguageView=JSON.parse(sessionStorage.getItem('tachbu-language-view')||'null');
 sessionStorage.removeItem('tachbu-language-view');
-tab('map');
 if(previousLanguageView){
-  const view=previousLanguageView;map.setView([view.lat,view.lon],view.zoom);
-  function restore(){
-    for(const [field,point] of Object.entries(view.chosen)){
+  searchText=previousLanguageView.query||'';
+  const area=previousLanguageView.area;
+  if(area&&(area.point[0]!==startPoint[0]||area.point[1]!==startPoint[1])){
+    manualArea={point:area.point,name:localeName(area.name)};
+    localCenter=L.latLng(area.point);
+  }
+}
+tab('map');
+window.addEventListener('stations-loaded',()=>{
+  refreshAreaOptions();
+  if(previousLanguageView){
+    for(const [field,point] of Object.entries(previousLanguageView.chosen)){
       const station=stationById.get(point.id);
       if(station)selectStation(station,field);
       else{
@@ -242,12 +500,21 @@ if(previousLanguageView){
         $('#'+field).value=chosen[field].name;
       }
     }
-    tab(view.tab);
-    if(view.stop && stationById.has(view.stop))openMapStation(stationById.get(view.stop));
+    if(previousLanguageView.tab!=='map')tab(previousLanguageView.tab);
+    const stop=stationById.get(previousLanguageView.stop);
+    if(stop&&currentTab==='lines')openSearchStop(stop);
+    if(stop&&currentTab==='map')selectedStop=stop;
   }
-  if(stations.length)restore();else window.addEventListener('stations-loaded',restore,{once:true});
-}
-// Only prompt for a new permission when the rider taps Near me.
+  refreshNearby();
+},{once:true});
+new ResizeObserver(()=>{
+  map.invalidateSize({pan:false});
+  if(currentTab==='map'){
+    map.setView(localCenter,16,{animate:false});
+    refreshNearby();
+  }
+}).observe($('#map'));
+const initialRevision=locationRevision;
 navigator.permissions?.query({name:'geolocation'}).then(permission=>{
-  if(!previousLanguageView && permission.state==='granted' && !locationAttempt && currentTab==='map' && !mapQuery.value && !mapStop)locateRider(true);
+  if(permission.state==='granted'&&!previousLanguageView?.area&&currentTab==='map'&&locationRevision===initialRevision)locateRider();
 }).catch(()=>{});

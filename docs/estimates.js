@@ -28,7 +28,9 @@ function observations(snapshot, now) {
       if (previous === null || (previous && previous.vehicle !== vehicle)) {
         records.set(key, null);
       } else if (!previous || previous.recorded < recorded) {
-        records.set(key, {route:journey.LineRef, start, recorded, meters, vehicle});
+        records.set(key, {route:journey.LineRef, start, recorded, meters, vehicle,
+          lat:Number(journey.VehicleLocation?.Latitude), lon:Number(journey.VehicleLocation?.Longitude),
+          trainNumber:journey.FramedVehicleJourneyRef?.DatedVehicleJourneyRef});
       }
     }
   }
